@@ -5151,6 +5151,13 @@ const updateDoc = async (ref, ...rest) => _sbUpdateDoc(ref, ...(await Promise.al
         return map;
     };
 
+    /* سجل عملات طالب واحد (للأدمن) — بنفلتر بالـ userId وبنرتّب في الـ client زي _loadCoinTransactions عند الطالب */
+    window._loadCoinTransactionsForUser = async (uid) => {
+        const snap = await getDocs(query(collection(db, 'coin_transactions'), where('userId', '==', uid)));
+        const ts = v => { try { if (!v) return 0; if (v.toDate) return v.toDate().getTime(); const t = new Date(v).getTime(); return isNaN(t) ? 0 : t; } catch (e) { return 0; } };
+        return snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => ts(b.createdAt) - ts(a.createdAt));
+    };
+
     window._deleteUserData = async (uid) => {
         await deleteDoc(doc(db, 'users', uid));
     };
@@ -9885,7 +9892,9 @@ window.openConsultationModal = function () { csTab('book'); };
                 <button onclick="adminApplyCoinAdjustment(-1)" style="display:flex;align-items:center;gap:6px;padding:9px 16px;background:rgba(220,50,50,0.1);border:1px solid rgba(220,50,50,0.3);border-radius:9px;color:#ff6b6b;font-weight:700;font-size:12.5px;cursor:pointer;font-family:'Tajawal',sans-serif;">
                     <i class="fa-solid fa-minus"></i> ${isAR?'خصم عملات':'Remove coins'}
                 </button>
-            </div>`;
+            </div>
+            <div id="coinMgmtHistory" style="margin-top:18px;"></div>`;
+        window.adminLoadCoinHistory(u.uid);
     }
 
     window.adminApplyCoinAdjustment = async function(sign) {
@@ -9923,6 +9932,83 @@ window.openConsultationModal = function () { csTab('book'); };
                 : ((isAR?'خطأ: ':'Error: ') + (e?.message || e?.code || String(e))), true);
         }
     };
+
+    /* ─── سجل عملات الطالب: كسب إيه وصرف إيه بالظبط ─── */
+    window._coinHist = { rows: [], filter: 'all', shown: 40, uid: null };
+    const _chTs = v => { try { if (!v) return 0; if (v.toDate) return v.toDate().getTime(); const t = new Date(v).getTime(); return isNaN(t) ? 0 : t; } catch (e) { return 0; } };
+
+    window.adminLoadCoinHistory = async function(uid) {
+        const isAR = lang === 'AR';
+        const box = document.getElementById('coinMgmtHistory');
+        if (!box) return;
+        box.innerHTML = `<div style="text-align:center;padding:16px;color:var(--muted);"><i class="fa-solid fa-spinner fa-spin"></i></div>`;
+        try {
+            const rows = await window._loadCoinTransactionsForUser(uid);
+            window._coinHist = { rows, filter: 'all', shown: 40, uid };
+            renderCoinHistory();
+        } catch (e) {
+            console.error('adminLoadCoinHistory error:', e);
+            box.innerHTML = `<div style="padding:14px;color:var(--muted);font-size:12px;border:1px dashed var(--border);border-radius:10px;">${isAR ? 'تعذّر تحميل سجل العملات: ' : 'Could not load coin history: '}${atlEsc(e?.message || String(e))}</div>`;
+        }
+    };
+    window.adminCoinHistFilter = function(f) { window._coinHist.filter = f; window._coinHist.shown = 40; renderCoinHistory(); };
+    window.adminCoinHistMore = function() { window._coinHist.shown += 40; renderCoinHistory(); };
+
+    function renderCoinHistory() {
+        const isAR = lang === 'AR';
+        const box = document.getElementById('coinMgmtHistory');
+        if (!box) return;
+        const H = window._coinHist, rows = H.rows || [];
+        const amt = r => Number(r.amount) || 0;
+        const isEarn = r => r.type === 'earn';
+        const sum = a => a.reduce((s, r) => s + amt(r), 0);
+        const earnRows = rows.filter(isEarn), spendRows = rows.filter(r => !isEarn(r));
+        const earned = sum(earnRows), spent = sum(spendRows);
+        const reasonOf = r => isAR ? (r.reasonAR || r.reasonEN || '—') : (r.reasonEN || r.reasonAR || '—');
+        const groupBy = arr => {
+            const m = {};
+            arr.forEach(r => { const k = String(r.reasonEN || r.reasonAR || '—').trim(); const g = m[k] || (m[k] = { label: reasonOf(r), total: 0, n: 0 }); g.total += amt(r); g.n++; });
+            return Object.values(m).sort((a, b) => b.total - a.total);
+        };
+        const bars = (g, color) => {
+            const max = Math.max(1, ...g.map(x => x.total));
+            return g.map(x => `<div style="margin-bottom:9px;"><div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;"><span style="min-width:0;overflow-wrap:anywhere;">${atlEsc(x.label)} <span style="color:var(--muted);">×${x.n}</span></span><b style="color:${color};white-space:nowrap;">${x.total}</b></div><div style="height:5px;border-radius:99px;background:rgba(128,128,128,.18);margin-top:3px;overflow:hidden;"><i style="display:block;height:100%;width:${Math.round(x.total / max * 100)}%;background:${color};border-radius:99px;"></i></div></div>`).join('')
+                || `<div style="font-size:12px;color:var(--muted);">${isAR ? 'لا يوجد' : 'None'}</div>`;
+        };
+        const f = H.filter;
+        const list = rows.filter(r => f === 'all' ? true : f === 'earn' ? isEarn(r) : !isEarn(r));
+        const fmt = t => t ? new Date(t).toLocaleString(isAR ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' }) : '—';
+        const tab = (k, lbl) => `<button onclick="adminCoinHistFilter('${k}')" style="padding:6px 14px;border-radius:99px;border:1px solid ${f === k ? 'var(--gold3)' : 'var(--border)'};background:${f === k ? 'rgba(212,160,23,.15)' : 'transparent'};color:${f === k ? 'var(--gold3)' : 'var(--text)'};font-family:'Tajawal',sans-serif;font-size:12px;font-weight:700;cursor:pointer;">${lbl}</button>`;
+        const stat = (lbl, val, color) => `<div style="flex:1;min-width:110px;text-align:center;padding:10px 8px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.03);"><div style="font-size:17px;font-weight:800;color:${color};direction:ltr;">${val}</div><div style="font-size:10.5px;color:var(--muted);">${lbl}</div></div>`;
+        const items = list.slice(0, H.shown).map(r => {
+            const e = isEarn(r);
+            return `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.02);">
+                <div style="width:34px;height:34px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;background:${e ? 'rgba(39,163,70,.15)' : 'rgba(220,50,50,.12)'};color:${e ? 'var(--green4)' : '#ff6b6b'};"><i class="fa-solid ${e ? 'fa-arrow-down' : 'fa-arrow-up'}"></i></div>
+                <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:700;overflow-wrap:anywhere;">${atlEsc(reasonOf(r))}${r.isGift ? ' 🎁' : ''}${r.status ? ` <span style="font-size:10.5px;color:var(--muted);font-weight:500;">(${atlEsc(r.status)})</span>` : ''}</div><div style="font-size:11px;color:var(--muted);">${fmt(_chTs(r.createdAt))}</div></div>
+                <b style="font-size:14px;white-space:nowrap;direction:ltr;color:${e ? 'var(--green4)' : '#ff6b6b'};">${e ? '+' : '−'}${amt(r)}</b>
+            </div>`;
+        }).join('');
+        const cached = (window._adminUsersCache || []).find(x => x.uid === H.uid);
+        const pe = cached && typeof cached.coinsEarnedTotal === 'number' ? cached.coinsEarnedTotal : null;
+        const note = (pe !== null && pe !== earned)
+            ? `<div style="font-size:11.5px;color:var(--muted);margin-top:10px;">${isAR ? `ملحوظة: إجمالي المكتسب المسجّل في بروفايل الطالب ${pe}، والسجل التفصيلي فيه ${earned} — الفرق غالبًا عمليات قديمة قبل بدء تسجيل العمليات أو تعديلات مباشرة.` : `Note: the profile's lifetime earned total is ${pe} while the log adds up to ${earned} — the gap is usually older activity from before logging started, or direct edits.`}</div>` : '';
+        box.innerHTML = `
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;"><i class="fa-solid fa-clock-rotate-left" style="color:var(--gold3);"></i><h4 style="margin:0;font-size:14px;">${isAR ? 'سجل عملات الطالب' : 'Student coin history'}</h4></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+                ${stat(isAR ? 'إجمالي المكتسب' : 'Total earned', '+' + earned, 'var(--green4)')}
+                ${stat(isAR ? 'إجمالي المصروف' : 'Total spent', '−' + spent, '#ff6b6b')}
+                ${stat(isAR ? 'عدد العمليات' : 'Transactions', rows.length, 'var(--gold3)')}
+            </div>
+            ${rows.length ? `
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:14px;">
+                <div style="padding:12px 14px;border:1px solid var(--border);border-radius:12px;"><div style="font-size:12.5px;font-weight:800;margin-bottom:10px;color:var(--green4);">${isAR ? 'كسب العملات من' : 'Earned from'}</div>${bars(groupBy(earnRows), 'var(--green4)')}</div>
+                <div style="padding:12px 14px;border:1px solid var(--border);border-radius:12px;"><div style="font-size:12.5px;font-weight:800;margin-bottom:10px;color:#ff6b6b;">${isAR ? 'صرف العملات على' : 'Spent on'}</div>${bars(groupBy(spendRows), '#ff6b6b')}</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${tab('all', isAR ? 'الكل' : 'All')}${tab('earn', isAR ? 'المكتسب' : 'Earned')}${tab('spend', isAR ? 'المصروف' : 'Spent')}</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">${items || `<div style="text-align:center;padding:14px;color:var(--muted);font-size:12.5px;">${isAR ? 'لا توجد عمليات في هذا التصنيف' : 'No transactions in this filter'}</div>`}</div>
+            ${list.length > H.shown ? `<div style="text-align:center;margin-top:10px;"><button onclick="adminCoinHistMore()" style="padding:8px 18px;border-radius:99px;border:1px solid var(--border);background:transparent;color:var(--text);font-family:'Tajawal',sans-serif;font-size:12px;font-weight:700;cursor:pointer;">${isAR ? `عرض المزيد (${list.length - H.shown})` : `Show more (${list.length - H.shown})`}</button></div>` : ''}
+            ${note}` : `<div style="text-align:center;padding:16px;color:var(--muted);font-size:12.5px;border:1px dashed var(--border);border-radius:10px;">${isAR ? 'لا توجد عمليات عملات مسجّلة لهذا الطالب' : 'No coin transactions recorded for this student'}</div>${note}`}`;
+    }
 
     function renderCoinSettingsForm() {
         const root = document.getElementById('coinSettingsRoot');
