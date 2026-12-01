@@ -10865,6 +10865,22 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
                 @media (prefers-reduced-motion:reduce) { .wh-bulb { animation:none; } }
                 .wh-countdown, .wh-extra-row, .wh-banner { position:relative; z-index:1; }
                 .wh-gift-disc-wrap { margin:18px auto; }
+                /* ── fit-to-screen: صفحة العجلة ثابتة بدون سكرول (موبايل ولابتوب) ── */
+                body:has(.wh-page) .layout { height:100vh; height:100dvh; }
+                .wh-page { height:100%; min-height:430px; display:flex; flex-direction:column; overflow:hidden; }
+                .wh-page .page-header { margin-bottom:8px; flex:none; }
+                .wh-page .page-header h2 { font-size:20px; margin-bottom:2px; }
+                .wh-page .page-header p { font-size:12.5px; }
+                .wh-page .wh-wrap { flex:1; min-height:0; width:100%; max-width:640px; margin:0 auto; display:flex; flex-direction:column; overflow:visible; }
+                .wh-page .wh-banner { margin-bottom:6px; padding:8px 12px; flex:none; }
+                .wh-main { flex:1; min-height:0; container-type:size; display:flex; align-items:center; justify-content:center; position:relative; }
+                .wh-page .wh-main .wh-disc-wrap { --s:min(360px, 90cqw, max(140px, calc(100cqh - 24px))); margin:0; flex:none; }
+                .wh-page .wh-stage { width:calc(var(--s) * 1.88); height:calc(var(--s) * 1.53); }
+                .wh-foot { flex:none; display:flex; flex-direction:column; align-items:center; gap:6px; padding-top:6px; position:relative; z-index:1; }
+                .wh-foot .wh-countdown { margin:0; }
+                .wh-foot .wh-extra-row { margin:0; }
+                .wh-foot .wh-legend { margin-top:2px; padding:0; }
+                @media (max-height:700px) { .wh-page .page-header p { display:none; } }
             `;
             document.head.appendChild(style);
         }
@@ -11158,6 +11174,7 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
                 banners += `<div class="wh-banner"><i class="fa-solid fa-unlock"></i><div>${isAR?`تم فتح: ${label} لفترة محدودة`:`Unlocked: ${label} for a limited time`}</div></div>`;
             }
             area.innerHTML = `
+            <div class="wh-page">
             <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                 <div>
                     <h2>${isAR?'🎡 عجلة الحظ':'🎡 Fortune Wheel'}</h2>
@@ -11169,6 +11186,7 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
             </div>
             <div class="wh-wrap">
                 ${banners}
+                <div class="wh-main">
                 <div class="wh-disc-wrap">
                     <div class="wh-stage">${wheelBackdropSVG('b')}</div>
                     <div class="wh-pointer">${wheelPointerSVG()}</div>
@@ -11176,6 +11194,8 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
                     <div class="wh-rim">${wheelRimSVG()}</div>
                     <div class="wh-hub ${st.canSpinDaily?'':'disabled'}" id="whHub" onclick="wheelSpinBasic(false)">${st.canSpinDaily?(isAR?'لف الآن':'SPIN'):(isAR?'منتهية':'Used')}</div>
                 </div>
+                </div>
+                <div class="wh-foot">
                 <div id="whCountdownWrap">${st.canSpinDaily ? '' : `<div class="wh-countdown">${isAR?'المحاولة القادمة بعد: ':'Next attempt in: '}<strong id="whCountdownVal">--:--:--</strong></div>`}</div>
                 <div class="wh-extra-row">
                     ${st.extraSpins > 0 ? `<button class="wh-extra-btn" onclick="wheelSpinBasic(true)"><i class="fa-solid fa-rotate-right"></i> ${isAR?`استخدم لفة إضافية (${st.extraSpins})`:`Use extra spin (${st.extraSpins})`}</button>` : ''}
@@ -11183,6 +11203,8 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
                 <div class="wh-legend">
                     ${wheelLegendChips(WHEEL_BASIC_ORDER, WHEEL_BASIC_COLORS, isAR, st.config.basic)}
                 </div>
+                </div>
+            </div>
             </div>`;
             if (!st.canSpinDaily) {
                 wheelTickCountdown();
@@ -15380,7 +15402,7 @@ window.openConsultationModal = function () { csTab('book'); };
 
         /* ═══════════ إصدار التطبيق + نافذة التحديث الإجباري (مرة واحدة) + معلومات التطبيق + تقييمات ═══════════
            لما تنزّل نسخة جديدة: غيّر ATL_APP_VERSION هنا + "version" في version.json بنفس القيمة → زر التحديث في الإعدادات بيتفتح للطلبة. */
-        window.ATL_APP_VERSION = '2026.12.1.1';
+        window.ATL_APP_VERSION = '2026.12.1.2';
         try { localStorage.setItem('atl_app_ver_running', window.ATL_APP_VERSION); } catch (e) {}
 
         window.atlCheckVersion = async function () {
