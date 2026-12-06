@@ -5477,15 +5477,64 @@ window._cmpOpen = tab => { S = { tab: tab || 'maps', comp: null, entry: null }; 
 window._cmpOpenEntry = id => { S = { tab: 'maps', comp: null, entry: null, pendingEntry: id }; fcGo('competitions'); };
 /* رابط مشاركة الخريطة (#/competitions/e/<id>): بنحفظه قبل ما شاشة الدخول تمسح الـ hash، وبنفتح المشاركة أول ما الطالب يبقى مسجّل دخول */
 (function () {
-  try { const m = location.hash.match(/^#\/competitions\/e\/([A-Za-z0-9_\-]+)/); if (m) sessionStorage.setItem('cmpDeep', m[1]); } catch (e) {}
+  try { const m = location.hash.match(/^#\/competitions\/e\/([A-Za-z0-9_\-]+)/); if (m) { sessionStorage.setItem('cmpDeep', m[1]); window.__cmpGuestWanted = m[1]; /* زائر جاي من لينك مشاركة: مش هنطلب منه تسجيل (شوف _cmpGuestStart) */ } } catch (e) {}
   const pend = () => { try { return sessionStorage.getItem('cmpDeep'); } catch (e) { return null; } };
-  let tries = 0; const iv = setInterval(() => {
-    const id = pend(); if (!id || ++tries > 360) { clearInterval(iv); return; }
+  const arm = () => { let tries = 0; const iv = setInterval(() => {
+    const id = pend(); if (!id || ++tries > 1800) { clearInterval(iv); return; }
     const app = document.getElementById('mainApp');
     if (currentUid && app && app.style.display !== 'none') { clearInterval(iv); try { sessionStorage.removeItem('cmpDeep'); } catch (e) {} setTimeout(() => window._cmpOpenEntry(id), 400); }
-  }, 500);
+  }, 500); };
+  arm(); window._cmpArm = arm;   // بيتعاد تشغيلها لما الزائر يختار "سجّل" من صفحة الضيف
 })();
+/* ═══ وضع الضيف: أي حد يفتح لينك مشاركة خريطة (#/competitions/e/<id>) من غير حساب ═══
+   - بنفتحله صفحة الخريطة لوحدها (من غير شاشة الدخول ومن غير باقي المنصة).
+   - بنديله هوية "ضيف" حقيقية على Supabase (Anonymous sign-in) عشان اللايك والتصويت والتعليق يشتغلوا بنفس الجداول والـ policies (شوف guest-competitions.sql).
+   - لو دخول الضيف مش مفعّل في Supabase: بيشوف الخريطة بس، ولما يتفاعل بنطلب منه يسجّل. */
+let GUEST = false;
+const gName = () => { try { return (localStorage.getItem('cmpGuestName') || '').trim(); } catch (e) { return ''; } };
+const gAsk = () => { let n = gName(); if (n) return n; n = (prompt(T('اكتب اسمك اللي هيظهر مع تعليقك', 'Enter the name to show with your comment')) || '').trim().slice(0, 40); if (n) { try { localStorage.setItem('cmpGuestName', n); } catch (e) {} } return n; };
+const needReg = () => toast(T('سجّل دخولك في ATLASYA عشان تتفاعل 🔐', 'Sign in to ATLASYA to interact 🔐'), true);
+const gCss = `#cmpGuest{position:fixed;inset:0;z-index:100000;overflow:auto;background:var(--bg,var(--bg2,#0d1f16));color:var(--text,#f3efe0);-webkit-overflow-scrolling:touch}#cmpGuest .cmp-gtop{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 16px;background:var(--bg3,#12301f);border-bottom:1px solid var(--border,rgba(255,255,255,.12))}#cmpGuest .cmp-gtop b{font-size:17px;letter-spacing:.5px}#cmpGuest .cmp-gtop div{display:flex;gap:8px;flex-wrap:wrap}#cmpGuest .cmp-gwrap{max-width:900px;margin:0 auto;padding:16px 16px 60px}#cmpGuest #cmpBack{display:none!important}#cmpGuest .cmp-gnote{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.4);font-size:13px;line-height:1.7}`;
+async function guestRender() {
+  const body = document.getElementById('cmpGuestBody'); if (!body) return;
+  try {
+    await loadSeason();
+    if (!S.entry) {
+      const pid = window.__cmpGuestWanted;
+      const d = await getDoc(doc(db, 'competition_entries', pid)); const en = d.exists() ? { id: d.id, ...d.data() } : null;
+      const cd = en ? await getDoc(doc(db, 'competitions', en.compId)) : null; const cc = cd && cd.exists() ? { id: cd.id, ...cd.data() } : null;
+      if (!en || !cc || cc.status === 'hidden' || en.status !== 'approved') { body.innerHTML = `<p class="cmp-muted" style="text-align:center;margin:40px 0">${T('هذه المشاركة غير متاحة أو تم حذفها.', 'This entry is not available.')}</p>`; return; }
+      S.entry = en; S.comp = cc;
+    }
+    await entryView(body);
+  } catch (e) { console.warn('[guest]', e); body.innerHTML = `<p class="cmp-muted" style="text-align:center;margin:40px 0">${T('تعذّر تحميل الخريطة — جرّب تعمل ريفرش.', 'Could not load the map — please refresh.')}</p>`; }
+}
+window._cmpGuestStart = async function (id) {
+  if (window.__cmpGuestOn) return; window.__cmpGuestOn = true; GUEST = true; window.__cmpGuestWanted = id;
+  if (!document.getElementById('cmpCss')) { const s = document.createElement('style'); s.id = 'cmpCss'; s.textContent = css; document.head.appendChild(s); }
+  if (!document.getElementById('cmpGuestCss')) { const s = document.createElement('style'); s.id = 'cmpGuestCss'; s.textContent = gCss; document.head.appendChild(s); }
+  S = { tab: 'maps', comp: null, entry: null };
+  ['authBox', 'mainApp'].forEach(i => { const el = document.getElementById(i); if (el) el.style.display = 'none'; });
+  let ov = document.getElementById('cmpGuest'); if (ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'cmpGuest'; ov.dir = AR() ? 'rtl' : 'ltr';
+  ov.innerHTML = `<div class="cmp-gtop"><b>🌍 ATLASYA</b><div><button class="cmp-btn" id="cmpGSign">${T('إنشاء حساب مجاني', 'Create free account')}</button><button class="cmp-btn alt" id="cmpGLogin">${T('تسجيل الدخول', 'Sign in')}</button></div></div><div class="cmp-gwrap"><div class="cmp-gnote">${T('👋 أهلًا! تقدر تشوف الخريطة وتعمل إعجاب وتصويت وتعليق من غير تسجيل. وسجّل في ATLASYA لو حابب تشارك بخرائطك وتاخد جوايز.', 'Welcome! You can view, like, vote and comment without signing up. Join ATLASYA to submit your own maps and win prizes.')}</div><div class="cmp"><div id="cmpGuestBody"><div class="spinner" style="margin:40px auto"></div></div></div></div>`;
+  document.body.appendChild(ov);
+  const leave = async mode => {
+    window.__cmpGuestWanted = null; window.__cmpGuestOn = false; GUEST = false; currentUid = null; window._currentUid = null;
+    ov.remove(); try { window._cmpArm && window._cmpArm(); } catch (e) {}   // بعد التسجيل/الدخول نرجّعه لنفس الخريطة
+    try { await signOut(auth); } catch (e) {}
+    const ab = document.getElementById('authBox'); if (ab) ab.style.display = 'flex';
+    try { mode === 'signup' ? window.showSignup() : window.showLogin(); } catch (e) {}
+  };
+  document.getElementById('cmpGSign').onclick = () => leave('signup');
+  document.getElementById('cmpGLogin').onclick = () => leave('login');
+  try {
+    if (!currentUid) { const r = await auth.client.auth.signInAnonymously(); if (r.error) throw r.error; currentUid = r.data.user.id; window._currentUid = r.data.user.id; }
+  } catch (e) { console.warn('[guest] anonymous sign-in unavailable — read-only:', e && e.message); }
+  guestRender();
+};
 window.renderCompetitions = async function (area) {
+  if (GUEST) return guestRender();
   area = area || document.getElementById('contentArea');
   if (!document.getElementById('cmpCss')) { const s = document.createElement('style'); s.id = 'cmpCss'; s.textContent = css; document.head.appendChild(s); }
   const tabs = [['maps', '🗺️ ' + T('مسابقات الخرائط', 'Map Competitions')], ['mine', '👤 ' + T('مشاركاتي', 'My Participations')]];
@@ -5580,12 +5629,12 @@ async function entryView(body) {
   <h3>💬 ${T('التعليقات', 'Comments')} (${cms.length})</h3>${tops.map(x => one(x) + cms.filter(r => r.parentId === x.id).map(one).join('') + `<div id="rb_${x.id}"></div>`).join('') || `<p class="cmp-muted">${T('لا توجد تعليقات بعد.', 'No comments yet.')}</p>`}
   ${off ? `<p class="cmp-muted">${T('التعليقات مغلقة — انتهت فترة المسابقة.', 'Comments are closed.')}</p>` : `<textarea class="cmp-in" id="cmpC" rows="2" maxlength="400" placeholder="${T('اكتب تعليقًا…', 'Write a comment…')}"></textarea><button class="cmp-btn" id="cmpCs">${T('نشر التعليق', 'Post')}</button>`}`;
   document.getElementById('cmpBack').onclick = () => { S.entry = null; renderCompetitions(); };
-  const au = () => ((window._userData?.firstName || '') + ' ' + (window._userData?.lastName || '')).trim() || 'User';
-  const post = async (text, parentId) => { text = text.trim().slice(0, 400); if (!text || !uid) return; try { await SD(doc(db, 'competition_comments', e.id + '_' + uid + '_' + Date.now()), { entryId: e.id, compId: e.compId, uid, authorName: au(), text, parentId: parentId || '', hidden: false, createdAt: serverTimestamp() }); renderCompetitions(); } catch (er) { toast(T('تعذّر النشر', 'Failed'), true); } };
-  const lkb = document.getElementById('cmpLk'); lkb.onclick = async () => { if (!uid) return; lkb.disabled = true; try { const r = doc(db, 'competition_likes', e.id + '_' + uid); liked ? await deleteDoc(r) : await SD(r, { entryId: e.id, compId: e.compId, uid, createdAt: serverTimestamp() }); renderCompetitions(); } catch (er) { toast(T('تعذّر الإعجاب', 'Failed'), true); lkb.disabled = false; } };
+  const au = () => GUEST ? (gName() || T('زائر', 'Guest')) : ((window._userData?.firstName || '') + ' ' + (window._userData?.lastName || '')).trim() || 'User';
+  const post = async (text, parentId) => { text = text.trim().slice(0, 400); if (!text) return; if (!uid) return needReg(); if (GUEST && !gName() && !gAsk()) return; try { await SD(doc(db, 'competition_comments', e.id + '_' + uid + '_' + Date.now()), { entryId: e.id, compId: e.compId, uid, authorName: au(), text, parentId: parentId || '', hidden: false, createdAt: serverTimestamp() }); renderCompetitions(); } catch (er) { toast(T('تعذّر النشر', 'Failed'), true); } };
+  const lkb = document.getElementById('cmpLk'); lkb.onclick = async () => { if (!uid) return needReg(); lkb.disabled = true; try { const r = doc(db, 'competition_likes', e.id + '_' + uid); liked ? await deleteDoc(r) : await SD(r, { entryId: e.id, compId: e.compId, uid, createdAt: serverTimestamp() }); renderCompetitions(); } catch (er) { toast(T('تعذّر الإعجاب', 'Failed'), true); lkb.disabled = false; } };
   document.getElementById('cmpSh').onclick = async () => { const u = (typeof PLATFORM_BASE_URL === 'string' ? PLATFORM_BASE_URL : location.origin + location.pathname) + '#/competitions/e/' + e.id; try { if (navigator.share) await navigator.share({ title: e.title, text: e.title + ' — ATLASYA', url: u }); else { await navigator.clipboard.writeText(u); toast(T('تم نسخ الرابط', 'Link copied')); } } catch (er) {} };
   const vt = document.getElementById('cmpVt'); if (vt) vt.onclick = async () => { vt.disabled = true;
-    try { if (!uid || e.uid === uid) throw 0; const nn = Date.now(); if (frozen() || nn < ms(cc.voteStart) || nn > ms(cc.voteEnd)) { toast(T('التصويت غير متاح حاليًا', 'Voting is closed'), true); return; }
+    try { if (!uid) { needReg(); vt.disabled = false; return; } if (e.uid === uid) throw 0; const nn = Date.now(); if (frozen() || nn < ms(cc.voteStart) || nn > ms(cc.voteEnd)) { toast(T('التصويت غير متاح حاليًا', 'Voting is closed'), true); return; }
       const ref = doc(db, 'competition_votes', e.id + '_' + uid); if ((await getDoc(ref)).exists()) { toast(T('صوّتَّ لهذه المشاركة من قبل', 'Already voted'), true); return; }
       await SD(ref, { entryId: e.id, compId: cc.id, uid, createdAt: serverTimestamp() }); toast(T('تم تسجيل صوتك ✅', 'Vote recorded ✅')); renderCompetitions(); } catch (er) { toast(T('تعذّر التصويت', 'Vote failed'), true); vt.disabled = false; } };
   const rp = document.getElementById('cmpRp'); if (rp) rp.onclick = async () => { const why = (prompt(T('سبب الإبلاغ؟', 'Reason?')) || '').trim().slice(0, 200); if (!why) return; try { await SD(doc(db, 'competition_reports', e.id + '_' + uid), { entryId: e.id, compId: e.compId, entryTitle: e.title, uid, reason: why, status: 'open', createdAt: serverTimestamp() }); toast(T('تم إرسال البلاغ للمشرف', 'Report sent')); } catch (er) { toast(T('تعذّر الإرسال', 'Failed'), true); } };
@@ -7415,6 +7464,21 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
         onAuthStateChanged(auth, (u) => { try { if (window.__atlBootAuth) window.__atlBootAuth(u); } catch (e) {} });
         onAuthStateChanged(auth, async (user) => {
             if (window.refreshMaintenanceOverlay) window.refreshMaintenanceOverlay(); // الإيميل التجريبي المستثنى بيتفحص عند كل تغيير مستخدم
+            /* ضيف (Anonymous) جاي من لينك مشاركة خريطة: مفيش تسجيل ولا فتح للمنصة — بس صفحة الخريطة (_cmpGuestStart) */
+            if (user && user._raw && user._raw.is_anonymous === true) {
+                if (window._isAdmin) return;
+                if (window.__cmpGuestWanted && typeof window._cmpGuestStart === 'function') {
+                    currentUid = user.uid; window._currentUid = user.uid; window._userData = null;
+                    window._cmpGuestStart(window.__cmpGuestWanted);
+                } else {
+                    // جلسة ضيف قديمة من غير لينك مسابقة → نقفلها ونعرض الدخول العادي
+                    currentUid = null; window._userData = null;
+                    document.getElementById('mainApp').style.display = 'none';
+                    document.getElementById('authBox').style.display = 'flex';
+                    try { await signOut(auth); } catch (e) {}
+                }
+                return;
+            }
             if (user) {
                 startPlatformWatcher(); // لو المحاولة الأولى اتقفلت بسبب الصلاحيات، نعيدها بعد تسجيل الدخول
                 // If admin already logged in via local credentials, don't interfere
@@ -7590,6 +7654,8 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
                 if (window._isAdmin) return; // admin session — ignore Firebase signout
                 currentUid = null;
                 window._userData = null;
+                // زائر جاي من لينك مشاركة خريطة: نفتحله الخريطة كضيف بدل شاشة الدخول
+                if (window.__cmpGuestWanted && typeof window._cmpGuestStart === 'function') { window._cmpGuestStart(window.__cmpGuestWanted); return; }
                 document.getElementById('authBox').style.display = 'flex';
                 document.getElementById('mainApp').style.display = 'none';
                 // Clear any leftover page hash from a previous session (e.g. #/cvbuilder)
@@ -8194,7 +8260,7 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
             onAuthStateChanged(auth, (user) => {
                 _clock = null; _state = null; _stateUid = null; _inflight = null; _initPromise = null; _status = 'loading';
                 emit('reset');
-                if (user) _initPromise = init(user.uid);
+                if (user && !(user._raw && user._raw.is_anonymous === true)) _initPromise = init(user.uid);   // الضيف (من لينك مسابقة) مالوش ستريك
             });
 
             /* ─── ربط التحدي اليومي (دالة موجودة) — بنلفّها فقط ولا نعدّل جسمها ─── */
@@ -15402,7 +15468,7 @@ window.openConsultationModal = function () { csTab('book'); };
 
         /* ═══════════ إصدار التطبيق + نافذة التحديث الإجباري (مرة واحدة) + معلومات التطبيق + تقييمات ═══════════
            لما تنزّل نسخة جديدة: غيّر ATL_APP_VERSION هنا + "version" في version.json بنفس القيمة → زر التحديث في الإعدادات بيتفتح للطلبة. */
-        window.ATL_APP_VERSION = '2026.12.1.2';
+        window.ATL_APP_VERSION = '2026.12.7.1';
         try { localStorage.setItem('atl_app_ver_running', window.ATL_APP_VERSION); } catch (e) {}
 
         window.atlCheckVersion = async function () {
