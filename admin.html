@@ -4556,7 +4556,8 @@ const updateDoc = async (ref, ...rest) => _sbUpdateDoc(ref, ...(await Promise.al
         try { const s = await getDoc(doc(db, 'settings', 'offers')); if (s.exists() && Array.isArray(s.data().items)) return s.data().items; } catch(e) { console.error('loadOffers', e); }
         return [];
     };
-    window._saveOffers = async (items) => { await setDoc(doc(db, 'settings', 'offers'), { items, updatedAt: serverTimestamp() }, { merge: true }); };
+    window._saveOffers = async (items, extra) => { await setDoc(doc(db, 'settings', 'offers'), { items, updatedAt: serverTimestamp(), ...(extra || {}) }, { merge: true }); };
+    window._offersSeeded = async () => { try { const s = await getDoc(doc(db, 'settings', 'offers')); return !!(s.exists() && s.data().seededV1); } catch (e) { return true; } };
     window._saveWheelConfig = async (data) => {
         await setDoc(doc(db, 'settings', 'wheel'), { ...data, updatedAt: serverTimestamp() }, { merge: true });
     };
@@ -4568,9 +4569,26 @@ const updateDoc = async (ref, ...rest) => _sbUpdateDoc(ref, ...(await Promise.al
     window._markDiscountCodeUsed = async (code) => {
         await updateDoc(doc(db, 'discount_codes', code), { used: true, usedAt: serverTimestamp() });
     };
-    window._markDiscountCodeUnused = async (code) => {
-        await updateDoc(doc(db, 'discount_codes', code), { used: false, usedAt: null });
+    window._markDiscountCodeUnused = async (code, uid) => {
+        /* كود عام (من الأدمن): بنرجّع استخدام الطالب ده بس (سيرفر). كود شخصي من العجلة: زي الأول */
+        let wasPublic = false;
+        try { wasPublic = (await rpc(db, 'admin_release_discount_use', { p_code: code, p_user: uid || null })) === true; } catch (e) { console.warn('release public code', e); }
+        if (!wasPublic) await updateDoc(doc(db, 'discount_codes', code), { used: false, usedAt: null });
     };
+    /* ─── أكواد الخصم العامة (الأدمن بينشئها، وأي طالب يكتبها عند الاشتراك) — شوف public-discount-codes.sql ─── */
+    window._loadPublicCodes = async () => (await window._loadDiscountCodes()).filter(c => c.public === true);
+    window._publicCodeSave = async (c) => {
+        const code = String(c.code || '').trim().toUpperCase();
+        await setDoc(doc(db, 'discount_codes', code), {
+            code, userId: '', percent: Number(c.percent), requiredMonths: c.requiredMonths ? Number(c.requiredMonths) : null,
+            used: false, usedAt: null, createdAt: serverTimestamp(),
+            expiresAt: c.expiresAt ? Timestamp.fromDate(new Date(c.expiresAt)) : null,
+            public: true, active: true, maxUses: c.maxUses ? Number(c.maxUses) : null, usedCount: 0,
+            audience: c.audience === 'new' ? 'new' : 'all', newDays: Number(c.newDays) || 30, note: String(c.note || '').slice(0, 200)
+        });
+    };
+    window._publicCodeSetActive = async (code, active) => { await updateDoc(doc(db, 'discount_codes', code), { active: !!active }); };
+    window._publicCodeDelete = async (code) => { await deleteDoc(doc(db, 'discount_codes', code)); };
     window._loadWheelSpinLog = async (n) => {
         const q = query(collection(db, 'wheel_spins'), orderBy('createdAt', 'desc'), limit(n || 50));
         const snap = await getDocs(q);
@@ -10378,13 +10396,16 @@ try { const _base = renderAdminCompetitions;
         const isAR = lang === 'AR';
         area.innerHTML = `<div class="page-header"><h2>🎁 ${isAR ? 'العروض والخصومات' : 'Offers & Deals'}</h2>
             <p>${isAR ? 'العروض دي بتظهر للطلبة في قسم THE FINAL DEALS بالصفحة الرئيسية. التواريخ بتوقيت القاهرة، والعرض بيختفي تلقائيًا بعد تاريخ الانتهاء.' : 'These appear in the student home page "THE FINAL DEALS" section. Dates are Cairo time; an offer hides automatically after it ends.'}</p></div>
-            <div id="offersRoot"><div style="text-align:center;padding:40px;color:var(--muted);"><i class="fa-solid fa-spinner fa-spin"></i></div></div>`;
+            <div id="offersRoot"><div style="text-align:center;padding:40px;color:var(--muted);"><i class="fa-solid fa-spinner fa-spin"></i></div></div>
+            <div id="codesRoot"></div>`;
+        renderPublicCodes();
         try { _offersDraft = JSON.parse(JSON.stringify(await window._loadOffers())); } catch (e) { _offersDraft = []; }
-        drawOffersForm();
+        await _seedOffersOnce();
+        drawOffersForm(); renderPublicCodes();
     }
     function drawOffersForm() {
         const isAR = lang === 'AR', root = document.getElementById('offersRoot'); if (!root) return;
-        const pages = [['account', isAR ? 'الحساب / الاشتراك' : 'Account / Upgrade'], ['courses', isAR ? 'الكورسات' : 'Courses'], ['library', isAR ? 'المكتبة' : 'Library'], ['tools', isAR ? 'أدوات GIS' : 'GIS Tools'], ['playlists', isAR ? 'قوائم التشغيل' : 'Playlists'], ['wheel', isAR ? 'عجلة الحظ' : 'Wheel'], ['dashboard', isAR ? 'الرئيسية' : 'Home']];
+        const pages = [['account', isAR ? 'الحساب / الاشتراك' : 'Account / Upgrade'], ['courses', isAR ? 'الكورسات' : 'Courses'], ['library', isAR ? 'المكتبة' : 'Library'], ['tools', isAR ? 'أدوات GIS' : 'GIS Tools'], ['playlists', isAR ? 'قوائم التشغيل' : 'Playlists'], ['wheel', isAR ? 'عجلة الحظ' : 'Wheel'], ['invite', isAR ? 'دعوة الأصدقاء (الشلّة)' : 'Invite friends'], ['dashboard', isAR ? 'الرئيسية' : 'Home']];
         const inp = 'width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-family:inherit;font-size:13px;';
         const f = (i, k, label, type, extra) => `<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);">${label}<input type="${type || 'text'}" value="${escapeHtml(String(_offersDraft[i][k] ?? ''))}" oninput="_offersDraft[${i}].${k}=this.value" style="${inp}" ${extra || ''}></label>`;
         const dt = (i, k, label) => `<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);">${label}<input type="datetime-local" value="${_isoToCairoLocal(_offersDraft[i][k])}" onchange="_offersDraft[${i}].${k}=_cairoLocalToIso(this.value)" style="${inp}"></label>`;
@@ -10401,29 +10422,125 @@ try { const _base = renderAdminCompetitions;
                 ${f(i, 'descAR', 'الوصف (عربي)')}${f(i, 'descEN', 'Description (English)')}
                 ${f(i, 'originalPrice', isAR ? 'السعر الأصلي' : 'Original price', 'number', 'min="0" step="any"')}${f(i, 'discountPrice', isAR ? 'السعر بعد الخصم' : 'Discounted price', 'number', 'min="0" step="any"')}
                 ${f(i, 'currency', isAR ? 'العملة (مثلاً EGP)' : 'Currency (e.g. EGP)')}${f(i, 'code', isAR ? 'كود الخصم' : 'Discount code')}
+                ${f(i, 'percent', isAR ? 'نسبة الخصم % (لو مفيش أسعار)' : 'Discount % (if no prices)', 'number', 'min="0" max="100"')}
                 ${dt(i, 'startsAt', isAR ? 'يبدأ (القاهرة) — اختياري' : 'Starts (Cairo) — optional')}${dt(i, 'endsAt', isAR ? 'ينتهي (القاهرة)' : 'Ends (Cairo)')}
                 <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);">${isAR ? 'زر العرض يفتح صفحة' : 'Button opens page'}<select onchange="_offersDraft[${i}].ctaPage=this.value" style="${inp}">${pages.map(p => `<option value="${p[0]}" ${(o.ctaPage || 'account') === p[0] ? 'selected' : ''}>${p[1]}</option>`).join('')}</select></label>
             </div>
         </div>`).join('') + `
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <button onclick="offersAdd()" style="padding:10px 18px;border-radius:10px;border:1px dashed var(--border2);background:none;color:var(--text);cursor:pointer;font-family:inherit;"><i class="fa-solid fa-plus"></i> ${isAR ? 'إضافة عرض' : 'Add offer'}</button>
+            <button onclick="offersAddTpl('squad')" style="padding:10px 18px;border-radius:10px;border:1px dashed var(--border2);background:none;color:var(--text);cursor:pointer;font-family:inherit;">🤝 ${isAR ? 'قالب: الشلّة (دعوة الأصحاب)' : 'Template: Squad (invite friends)'}</button>
+            <button onclick="offersAddTpl('new50')" style="padding:10px 18px;border-radius:10px;border:1px dashed var(--border2);background:none;color:var(--text);cursor:pointer;font-family:inherit;">🎓 ${isAR ? 'قالب: خصم 50% للطلاب الجدد' : 'Template: 50% off new students'}</button>
             <button onclick="offersSave()" style="padding:10px 22px;border-radius:10px;border:0;background:linear-gradient(135deg,var(--gold4),var(--gold3));color:#1a1405;font-weight:800;cursor:pointer;font-family:inherit;"><i class="fa-solid fa-floppy-disk"></i> ${isAR ? 'حفظ' : 'Save'}</button>
         </div>`;
     }
     function offersAdd() { _offersDraft.push({ active: true, hero: false, currency: 'EGP', ctaPage: 'account' }); drawOffersForm(); }
+    /* قوالب جاهزة — بتتضاف كمسودة، عدّل اللي عايزه واضغط "حفظ". قالب الخصم بينشئ الكود NEW50 تلقائيًا مع الحفظ */
+    function offersAddTpl(k) {
+        const T = _offerTemplates();
+        if (!T[k]) return; _offersDraft.push(JSON.parse(JSON.stringify(T[k]))); drawOffersForm();
+        showToast(lang === 'AR' ? 'اتضاف القالب — عدّل التواريخ لو عايز واضغط حفظ' : 'Template added — adjust dates if needed, then Save');
+    }
+    function _offerTemplates() {
+        return {
+            squad: { active: true, hero: true, currency: 'EGP', ctaPage: 'invite',
+                titleAR: '🤝 الشلّة — ادعُ صحابك واكسبوا عملات', titleEN: 'The Squad — invite friends & earn coins',
+                descAR: 'سجّل وادعُ أصحابك بلينك الدعوة الخاص بيك، وكل صاحب يسجّل بيه تكسب عملات تستبدلها بمميزات Pro.',
+                descEN: 'Share your invite link — every friend who joins earns you coins you can redeem for Pro perks.' },
+            new50: { active: true, hero: true, currency: 'EGP', ctaPage: 'account', percent: 50, code: 'NEW50',
+                titleAR: '🎓 خصم 50% للطلاب الجدد', titleEN: '🎓 50% off for new students',
+                descAR: 'اشترك في ATLASYA PRO بنص السعر لأول مرة — اكتب الكود NEW50 عند الاشتراك (للطلاب الجدد بس).',
+                descEN: 'Get ATLASYA PRO at half price on your first subscription — enter code NEW50 at checkout (new students only).',
+                autoCode: { percent: 50, audience: 'new', newDays: 30, maxUses: '', requiredMonths: '' } }
+        };
+    }
+    /* أول مرة الأدمن يفتح الصفحة: بنضيف العرضين (الشلّة + خصم 50%) والكود NEW50 تلقائيًا مرة واحدة بس — بعد كده تعدّل/تحذف/تزوّد زي ما تحب ومش بيرجعوا */
+    async function _seedOffersOnce() {
+        const isAR = lang === 'AR';
+        try {
+            if (await window._offersSeeded()) return;
+            const T = _offerTemplates();
+            const mk = (id, t) => ({ ...JSON.parse(JSON.stringify(t)), id, hero: false });
+            const add = [mk('o_squad', T.squad), mk('o_new50', T.new50)].filter(o => !_offersDraft.some(x => x.id === o.id));
+            const have = new Set((await window._loadPublicCodes()).map(c => String(c.id || c.code).toUpperCase()));
+            if (!have.has('NEW50')) await window._publicCodeSave({ ...T.new50.autoCode, code: 'NEW50', expiresAt: '' });
+            add.forEach(o => delete o.autoCode);
+            _offersDraft = _offersDraft.concat(add);
+            await window._saveOffers(_offersDraft, { seededV1: true });
+            showToast(isAR ? 'اتضافتلك العروض الجاهزة وكود NEW50 ✅ — عدّل عليهم زي ما تحب' : 'Starter offers and the NEW50 code were added ✅');
+        } catch (e) { console.error('seed offers', e); showToast(isAR ? 'مقدرتش أضيف العروض الجاهزة — شغّل public-discount-codes.sql الأول' : 'Could not add starter offers — run public-discount-codes.sql first', true); }
+    }
     function offersRemove(i) { if (!confirm(lang === 'AR' ? 'حذف العرض ده؟' : 'Delete this offer?')) return; _offersDraft.splice(i, 1); drawOffersForm(); }
     async function offersSave() {
         const isAR = lang === 'AR';
         for (const o of _offersDraft) {
             if (!(o.titleAR || o.titleEN)) { showToast(isAR ? 'اكتب عنوان لكل عرض' : 'Every offer needs a title', true); return; }
-            ['originalPrice', 'discountPrice'].forEach(k => { if (o[k] === '' || o[k] == null) delete o[k]; else o[k] = Number(o[k]); });
+            ['originalPrice', 'discountPrice', 'percent'].forEach(k => { if (o[k] === '' || o[k] == null) delete o[k]; else o[k] = Number(o[k]); });
             if (o.originalPrice != null && o.discountPrice != null && o.discountPrice > o.originalPrice) { showToast(isAR ? 'سعر الخصم أكبر من الأصلي' : 'Discounted price is higher than original', true); return; }
             if (o.code) o.code = String(o.code).trim().toUpperCase();
             if (!o.id) o.id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
         }
-        try { await window._saveOffers(_offersDraft); showToast(isAR ? 'تم حفظ العروض ✅' : 'Offers saved ✅'); }
+        try {
+            /* عروض معاها autoCode: ننشئ كود الخصم العام لو مش موجود */
+            if (_offersDraft.some(o => o.autoCode && o.code)) {
+                const have = new Set((await window._loadPublicCodes()).map(c => String(c.id || c.code).toUpperCase()));
+                for (const o of _offersDraft) if (o.autoCode && o.code) {
+                    if (!have.has(o.code)) await window._publicCodeSave({ ...o.autoCode, code: o.code, expiresAt: o.endsAt || '' });
+                    delete o.autoCode;
+                }
+            }
+            await window._saveOffers(_offersDraft); showToast(isAR ? 'تم حفظ العروض ✅' : 'Offers saved ✅'); renderPublicCodes(); }
         catch (e) { console.error(e); showToast(isAR ? 'فشل الحفظ (صلاحيات؟)' : 'Save failed (permissions?)', true); }
     }
+
+    /* ─── أكواد الخصم العامة: الأدمن ينشئ كود، وأي طالب يكتبه في صفحة الاشتراك ─── */
+    async function renderPublicCodes() {
+        const isAR = lang === 'AR', root = document.getElementById('codesRoot'); if (!root) return;
+        let codes = []; try { codes = await window._loadPublicCodes(); } catch (e) { console.error(e); }
+        const inp = 'width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-family:inherit;font-size:13px;';
+        const lb = (t, h) => `<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);">${t}${h}</label>`;
+        const fmt = v => { const d = v && v.toDate ? v.toDate() : (v ? new Date(v) : null); return d && !isNaN(d) ? d.toLocaleString(isAR ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' }) : (isAR ? 'بلا انتهاء' : 'No expiry'); };
+        const rows = codes.map(c => {
+            const exp = c.expiresAt && (c.expiresAt.toDate ? c.expiresAt.toDate() : new Date(c.expiresAt));
+            const expired = exp && !isNaN(exp) && exp < new Date(), off = c.active === false, full = c.maxUses && (c.usedCount || 0) >= c.maxUses;
+            const st = off ? ['rgba(120,120,130,.15)', 'var(--muted)', isAR ? 'موقوف' : 'Paused'] : expired ? ['rgba(231,76,60,.15)', '#e74c3c', isAR ? 'منتهي' : 'Expired'] : full ? ['rgba(231,76,60,.15)', '#e74c3c', isAR ? 'استُنفد' : 'Used up'] : ['rgba(46,204,113,.15)', '#2ecc71', isAR ? 'فعّال' : 'Active'];
+            return `<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;flex-wrap:wrap;margin-bottom:8px;">
+                <div style="flex:1;min-width:200px;"><div style="font-weight:800;direction:ltr;text-align:start;font-size:14px;">${escapeHtml(c.code || c.id)} <span style="color:var(--gold3);">-${Number(c.percent) || 0}%</span></div>
+                    <div style="font-size:11px;color:var(--muted);line-height:1.7;">${c.audience === 'new' ? (isAR ? `للطلاب الجدد (آخر ${c.newDays || 30} يوم، ومن غير اشتراك سابق)` : `New students (last ${c.newDays || 30} days, no prior subscription)`) : (isAR ? 'لكل الطلاب' : 'All students')} · ${c.requiredMonths ? (isAR ? `باقة ${c.requiredMonths} شهر` : `${c.requiredMonths}-month plan`) : (isAR ? 'أي باقة' : 'Any plan')}<br>${isAR ? 'الاستخدام' : 'Used'}: ${c.usedCount || 0}${c.maxUses ? ' / ' + c.maxUses : ''} · ${fmt(c.expiresAt)}${c.note ? '<br>' + escapeHtml(c.note) : ''}</div></div>
+                <span style="padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;background:${st[0]};color:${st[1]};">${st[2]}</span>
+                <button onclick="pcToggle('${escapeHtml(c.id)}',${off})" style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:12px;cursor:pointer;font-family:inherit;">${off ? (isAR ? 'تفعيل' : 'Enable') : (isAR ? 'إيقاف' : 'Pause')}</button>
+                <button onclick="pcDelete('${escapeHtml(c.id)}')" style="padding:6px 12px;border-radius:8px;border:1px solid rgba(231,76,60,.4);background:rgba(231,76,60,.1);color:#e74c3c;cursor:pointer;"><i class="fa-solid fa-trash"></i></button></div>`;
+        }).join('') || `<div style="text-align:center;padding:20px;color:var(--muted);font-size:13px;border:1px dashed var(--border);border-radius:10px;">${isAR ? 'مفيش أكواد عامة لسه' : 'No public codes yet'}</div>`;
+        root.innerHTML = `<div class="form-card" style="margin-top:22px;"><h3 style="margin:0 0 4px;">🎟️ ${isAR ? 'أكواد الخصم' : 'Discount codes'}</h3>
+            <p style="margin:0 0 14px;color:var(--muted);font-size:13px;">${isAR ? 'اعمل كود وانشره (في عرض أو في بوست)، والطالب يكتبه في صفحة الاشتراك فيتخصم السعر. كل طالب يستخدم الكود مرة واحدة.' : 'Create a code and share it; students enter it on the subscription page. Each student can use a code once.'}</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px;">
+                ${lb(isAR ? 'الكود' : 'Code', `<div style="display:flex;gap:6px;"><input id="pcCode" style="${inp}direction:ltr;text-transform:uppercase;" placeholder="WELCOME30"><button type="button" onclick="pcGen()" style="padding:0 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);cursor:pointer;" title="random"><i class="fa-solid fa-dice"></i></button></div>`)}
+                ${lb(isAR ? 'نسبة الخصم %' : 'Discount %', `<input id="pcPercent" type="number" min="1" max="100" value="20" style="${inp}">`)}
+                ${lb(isAR ? 'الباقة' : 'Plan', `<select id="pcMonths" style="${inp}"><option value="">${isAR ? 'أي باقة' : 'Any plan'}</option><option value="1">${isAR ? 'شهر' : '1 month'}</option><option value="3">${isAR ? '3 شهور' : '3 months'}</option><option value="6">${isAR ? '6 شهور' : '6 months'}</option></select>`)}
+                ${lb(isAR ? 'لمين؟' : 'Audience', `<select id="pcAud" style="${inp}"><option value="all">${isAR ? 'كل الطلاب' : 'All students'}</option><option value="new">${isAR ? 'الطلاب الجدد بس' : 'New students only'}</option></select>`)}
+                ${lb(isAR ? '"جديد" = مسجّل خلال آخر (يوم)' : '"New" = joined within (days)', `<input id="pcDays" type="number" min="1" value="30" style="${inp}">`)}
+                ${lb(isAR ? 'أقصى عدد استخدامات (فاضي = بلا حد)' : 'Max total uses (empty = unlimited)', `<input id="pcMax" type="number" min="1" style="${inp}">`)}
+                ${lb(isAR ? 'ينتهي (القاهرة) — اختياري' : 'Expires (Cairo) — optional', `<input id="pcExp" type="datetime-local" style="${inp}">`)}
+                ${lb(isAR ? 'ملاحظة (ليك بس)' : 'Note (admin only)', `<input id="pcNote" maxlength="200" style="${inp}">`)}
+            </div>
+            <button onclick="pcCreate()" style="padding:10px 22px;border-radius:10px;border:0;background:linear-gradient(135deg,var(--gold4),var(--gold3));color:#1a1405;font-weight:800;cursor:pointer;font-family:inherit;margin-bottom:16px;"><i class="fa-solid fa-ticket"></i> ${isAR ? 'إنشاء الكود' : 'Create code'}</button>
+            ${rows}</div>`;
+    }
+    function pcGen() { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 7; i++) s += c[Math.floor(Math.random() * c.length)]; document.getElementById('pcCode').value = s; }
+    async function pcCreate() {
+        const isAR = lang === 'AR', v = id => (document.getElementById(id) || {}).value || '';
+        const code = v('pcCode').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, ''), pct = Number(v('pcPercent'));
+        if (code.length < 3) { showToast(isAR ? 'اكتب كود (3 حروف/أرقام على الأقل)' : 'Enter a code (min 3 chars)', true); return; }
+        if (!(pct >= 1 && pct <= 100)) { showToast(isAR ? 'النسبة بين 1 و100' : 'Percent must be 1–100', true); return; }
+        try {
+            const old = await window._loadDiscountCodes();
+            if (old.some(c => String(c.id).toUpperCase() === code)) { showToast(isAR ? 'الكود ده موجود قبل كده' : 'Code already exists', true); return; }
+            await window._publicCodeSave({ code, percent: pct, requiredMonths: v('pcMonths'), audience: v('pcAud'), newDays: v('pcDays'), maxUses: v('pcMax'), expiresAt: v('pcExp') ? _cairoLocalToIso(v('pcExp')) : '', note: v('pcNote') });
+            showToast(isAR ? 'تم إنشاء الكود ✅' : 'Code created ✅'); renderPublicCodes();
+        } catch (e) { console.error(e); showToast(isAR ? 'فشل الإنشاء (صلاحيات؟ شغّل public-discount-codes.sql)' : 'Create failed (run public-discount-codes.sql)', true); }
+    }
+    async function pcToggle(code, on) { try { await window._publicCodeSetActive(code, on); renderPublicCodes(); } catch (e) { console.error(e); showToast(lang === 'AR' ? 'حدث خطأ' : 'Error', true); } }
+    async function pcDelete(code) { if (!confirm(lang === 'AR' ? 'حذف الكود ده؟' : 'Delete this code?')) return; try { await window._publicCodeDelete(code); renderPublicCodes(); } catch (e) { console.error(e); showToast(lang === 'AR' ? 'حدث خطأ' : 'Error', true); } }
 
     async function renderAdminWheelSettings(area) {
         area = area || document.getElementById('contentArea');
@@ -10643,7 +10760,7 @@ try { const _base = renderAdminCompetitions;
         if (!list) return;
         list.innerHTML = `<div style="text-align:center;padding:20px;color:var(--muted);"><i class="fa-solid fa-spinner fa-spin"></i></div>`;
         try {
-            const codes = await window._loadDiscountCodes();
+            const codes = (await window._loadDiscountCodes()).filter(c => c.public !== true);
             if (!codes.length) {
                 list.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted);font-size:13px;border:1px dashed var(--border);border-radius:10px;">${isAR?'لا توجد أكواد خصم بعد':'No discount codes yet'}</div>`;
                 return;
@@ -14627,7 +14744,7 @@ async function csAdmShowLink(id, btn) {
 
             await window._reviewUpgradeRequest(reqId, 'rejected', { reason });
             if (reqData.discountCode) {
-                try { await window._markDiscountCodeUnused(reqData.discountCode); } catch(e) { console.error('discount code refund error:', e); }
+                try { await window._markDiscountCodeUnused(reqData.discountCode, uid); } catch(e) { console.error('discount code refund error:', e); }
             }
 
             const alertMsg = isAR
