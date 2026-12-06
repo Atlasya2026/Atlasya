@@ -7096,8 +7096,19 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
         window._validateDiscountCode = async (code, forMonths) => {
             if (!currentUid) throw new Error('Not logged in');
             const clean = (code || '').trim().toUpperCase();
-            const snap = await getDoc(doc(db, 'discount_codes', clean));
-            if (!snap.exists()) { const e = new Error('not-found'); e.code = 'not-found'; throw e; }
+            let snap = null; try { snap = await getDoc(doc(db, 'discount_codes', clean)); } catch (e) {}
+            if (!snap || !snap.exists() || snap.data().userId !== currentUid) {
+                /* مش كود شخصي بتاعه → ممكن يكون كود عام من الأدمن: التحقق بيتم على السيرفر (validate_discount_code) */
+                try {
+                    const r = await rpc(db, 'validate_discount_code', { p_code: clean, p_months: forMonths || null });
+                    return { code: clean, percent: Number(r && r.percent) || 0, requiredMonths: (r && r.requiredMonths) || null, isPublic: true };
+                } catch (er) {
+                    const m = /^wrong-tier:(\d+)/.exec(String(er && er.code || ''));
+                    if (m) { er.code = 'wrong-tier'; er.requiredMonths = Number(m[1]); }
+                    else if (er && er.code === 'permission-denied' || er && er.code === 'unknown') { er.code = 'not-found'; }
+                    throw er;
+                }
+            }
             const c = snap.data();
             if (c.userId !== currentUid) { const e = new Error('not-yours'); e.code = 'not-yours'; throw e; }
             if (c.used) { const e = new Error('used'); e.code = 'used'; throw e; }
@@ -7113,6 +7124,12 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
         // applied it is submitted, so it can't be applied to a second request).
         window._useDiscountCode = async (code) => {
             let percent = 0;
+            let mine = null; try { mine = await getDoc(doc(db, 'discount_codes', code)); } catch (e) {}
+            if (!mine || !mine.exists() || mine.data().userId !== currentUid) {   // كود عام: بنسجّل الاستخدام على السيرفر (مرة لكل طالب + حد أقصى)
+                const r = await rpc(db, 'redeem_discount_code', { p_code: code });
+                window._notifyAdminsBot('discount_used', { studentName: window._botStudentName(), code, percent: Number(r && r.percent) || 0 });
+                return;
+            }
             try { const c = await getDoc(doc(db, 'discount_codes', code)); percent = c.exists() ? (c.data().percent || 0) : 0; } catch (e) {}
             await updateDoc(doc(db, 'discount_codes', code), { used: true, usedAt: serverTimestamp() });
             window._notifyAdminsBot('discount_used', { studentName: window._botStudentName(), code, percent });
@@ -7870,6 +7887,7 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
         window._appRewardStatus = async () => { try { return await _rpc('app_reward_status'); } catch (e) { return null; } };
         window._claimAppReward = async () => { const r = await _rpc('claim_app_reward'); try { await _refreshMe(); } catch (e) {} return r; };
         window._claimFreeTrial = async () => {
+            { const er = new Error('trial-used'); er.code = 'trial-used'; throw er; }   // الشهر المجاني اتلغى
             if (!currentUid) throw new Error('Not logged in');
             try { await _rpc('claim_free_trial'); }
             catch (e) { if (e.code === 'trial-used') { const er = new Error('trial-used'); er.code = 'trial-used'; throw er; } throw e; }
@@ -15470,7 +15488,7 @@ window.openConsultationModal = function () { csTab('book'); };
 
         /* ═══════════ إصدار التطبيق + نافذة التحديث الإجباري (مرة واحدة) + معلومات التطبيق + تقييمات ═══════════
            لما تنزّل نسخة جديدة: غيّر ATL_APP_VERSION هنا + "version" في version.json بنفس القيمة → زر التحديث في الإعدادات بيتفتح للطلبة. */
-        window.ATL_APP_VERSION = '2026.12.7.5';
+        window.ATL_APP_VERSION = '2026.12.7.7';
         try { localStorage.setItem('atl_app_ver_running', window.ATL_APP_VERSION); } catch (e) {}
 
         window.atlCheckVersion = async function () {
@@ -18350,6 +18368,9 @@ async function csAdmShowLink(id, btn) {
                     else if (e.code === 'not-yours') msg.textContent = isAR?'هذا الكود ليس لك':"This code isn't yours";
                     else if (e.code === 'used') msg.textContent = isAR?'تم استخدام هذا الكود من قبل':'This code has already been used';
                     else if (e.code === 'expired') msg.textContent = isAR?'انتهت صلاحية الكود':'This code has expired';
+                    else if (e.code === 'exhausted') msg.textContent = isAR?'الكود ده خلّص عدد استخداماته':'This code has reached its usage limit';
+                    else if (e.code === 'not-new') msg.textContent = isAR?'الكود ده للطلاب الجدد بس':'This code is for new students only';
+                    else if (e.code === 'inactive') msg.textContent = isAR?'الكود ده موقوف حاليًا':'This code is currently paused';
                     else msg.textContent = isAR?'حدث خطأ، حاول تاني':'Something went wrong, try again';
                 }
                 if (btn) { btn.disabled = false; btn.textContent = isAR?'تفعيل':'Activate'; }
@@ -18392,6 +18413,9 @@ async function csAdmShowLink(id, btn) {
                     else if (e.code === 'not-yours') msg.textContent = isAR?'هذا الكود ليس لك':"This code isn't yours";
                     else if (e.code === 'used') msg.textContent = isAR?'تم استخدام هذا الكود من قبل':'This code has already been used';
                     else if (e.code === 'expired') msg.textContent = isAR?'انتهت صلاحية الكود':'This code has expired';
+                    else if (e.code === 'exhausted') msg.textContent = isAR?'الكود ده خلّص عدد استخداماته':'This code has reached its usage limit';
+                    else if (e.code === 'not-new') msg.textContent = isAR?'الكود ده للطلاب الجدد بس':'This code is for new students only';
+                    else if (e.code === 'inactive') msg.textContent = isAR?'الكود ده موقوف حاليًا':'This code is currently paused';
                     else if (e.code === 'wrong-tier') msg.textContent = isAR?`هذا الكود صالح لباقة ${e.requiredMonths} شهر فقط`:`This code only applies to the ${e.requiredMonths}-month plan`;
                     else msg.textContent = isAR?'حدث خطأ، حاول تاني':'Something went wrong, try again';
                 }
@@ -18588,7 +18612,7 @@ async function csAdmShowLink(id, btn) {
 
             // ── Step: entry (plan cards, click Upgrade to start checkout) ──
             if (step === 'entry') {
-                const trialBanner = (!d.freeTrialUsed) ? `
+                const trialBanner = false /* الشهر المجاني اتلغى */ ? `
                 <div style="margin-bottom:16px;background:linear-gradient(135deg,rgba(212,160,23,0.14),rgba(212,160,23,0.05));border:1px solid rgba(212,160,23,0.35);border-radius:16px;padding:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
                     <div style="width:46px;height:46px;border-radius:12px;background:rgba(212,160,23,0.18);display:flex;align-items:center;justify-content:center;color:var(--gold3);font-size:20px;flex-shrink:0;"><i class="fa-solid fa-gift"></i></div>
                     <div style="flex:1;min-width:180px;">
