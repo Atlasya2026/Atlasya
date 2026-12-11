@@ -10267,7 +10267,7 @@ async function renderAdminCompetitions(area) {
       const r = _newQ.collect(); if (r.err) return _cT(r.err);
       const reIso = iso(g('cpRe'));
       try { const ref = await addDoc(collection(db, 'competitions'), { title: t, desc: g('cpD').trim(), rules: g('cpR').trim(), type: 'quiz', status: 'open', regEnd: reIso, voteStart: reIso, voteEnd: reIso, mode: 'quiz', publicPct: 0, prizeCoins: Math.max(0, +g('cpC') || 0), questions: r.questions, winners: [], createdAt: serverTimestamp() });
-        await _cSD(doc(db, 'competition_quiz_keys', ref.id), { keys: r.keys, updatedAt: serverTimestamp() });
+        await _cSD(doc(db, 'competition_quiz_keys', ref.id), { keys: r.keys, notes: r.notes, updatedAt: serverTimestamp() });
         _cT(_t('تم إنشاء مسابقة الأسئلة ✅', 'Quiz competition created ✅')); renderAdminCompetitions(area); } catch (er) { console.error(er); _cT(_t('فشل الإنشاء — شغّل competition-quiz.sql في Supabase', 'Failed — run competition-quiz.sql in Supabase')); }
       return; }
     if (!t || !g('cpRe') || !g('cpVs') || !g('cpVe')) return _cT(_t('الاسم والتواريخ مطلوبة', 'Name and dates are required'));
@@ -10327,22 +10327,25 @@ async function _cEntries(c) {
     if (c.winners?.length) return _cT(_t('تم إعلان الفائزين مسبقًا', 'Winners have already been announced'));
     const ap = es.filter(e => e.status === 'approved'); if (!ap.length) return _cT(_t('لا توجد مشاركات مقبولة', 'No approved entries'));
     const ranked = ap.map(e => ({ e, v: cnt(e), j: +e.jury || 0, s: sc(e) })).sort((x, y) => y.s - x.s);
-    const pr = [1, .6, .3], coinsOf = i => Math.round((c.prizeCoins || 0) * pr[i]), medals = ['🥇', '🥈', '🥉'], labs = [_t('المركز الأول', '1st place'), _t('المركز الثاني', '2nd place'), _t('المركز الثالث', '3rd place')];
-    const byId = id => ranked.find(r => r.e.id === id);
-    const pick = [0, 1, 2].map(i => ranked[i] ? ranked[i].e.id : '');
+    const pr = [1, .6, .3], cust = {}, coinsOf = i => cust[i] != null ? cust[i] : Math.round((c.prizeCoins || 0) * (pr[i] || 0)), medals = ['🥇', '🥈', '🥉', '🏅', '🏅', '🏅', '🏅', '🏅', '🏅', '🏅'], labs = Array.from({ length: 10 }, (_, i) => [_t('المركز الأول', '1st place'), _t('المركز الثاني', '2nd place'), _t('المركز الثالث', '3rd place')][i] || _t('المركز ', 'Place ') + (i + 1));
+    let N = 3; const byId = id => ranked.find(r => r.e.id === id);
+    const pick = Array.from({ length: 10 }, (_, i) => ranked[i] ? ranked[i].e.id : '');
     const drawPick = () => {
       box.innerHTML = `<div class="cpPanel"><h3>🏆 ${_t('اختيار الفائزين: ', 'Select winners: ')}${_cE(c.title)}</h3>
         <p class="cmp-muted" style="margin-bottom:10px">${_t('الترتيب بالجدول حسب نظام الفوز المحدد للمسابقة، لكن القرار ليك: اختار الأول والتاني والتالت بنفسك (التلقائي مجرد اقتراح).', 'The table is ranked by the competition scoring mode, but the decision is yours: choose 1st, 2nd and 3rd yourself (the defaults are only a suggestion).')}</p>
         <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:14px"><thead><tr style="text-align:start;color:var(--muted)"><th style="padding:6px">#</th><th style="padding:6px;text-align:start">${_t('الخريطة', 'Map')}</th><th style="padding:6px;text-align:start">${_t('الطالب', 'Student')}</th><th style="padding:6px">🗳️</th><th style="padding:6px">⚖️</th><th style="padding:6px">${_t('النتيجة', 'Score')}</th></tr></thead><tbody>
         ${ranked.map((r, i) => `<tr style="border-top:1px solid var(--border)"><td style="padding:6px;text-align:center">${i + 1}</td><td style="padding:6px"><img src="${_cE(r.e.imageUrl)}" style="width:44px;height:32px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-inline-end:8px">${_cE(r.e.title)}</td><td style="padding:6px">${_cE(r.e.authorName)}</td><td style="padding:6px;text-align:center">${r.v}</td><td style="padding:6px;text-align:center">${r.j}</td><td style="padding:6px;text-align:center"><b>${(+r.s).toFixed(1)}</b></td></tr>`).join('')}</tbody></table></div>
-        ${[0, 1, 2].map(i => `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="min-width:120px">${medals[i]} ${labs[i]}</b><select data-w="${i}" style="${_cIn}margin:0;flex:1;min-width:220px"><option value="">— ${i === 0 ? _t('اختر', 'Choose') : _t('بدون', 'None')} —</option>${ranked.map((r, k) => `<option value="${r.e.id}" ${pick[i] === r.e.id ? 'selected' : ''}>#${k + 1} ${_cE(r.e.title)} — ${_cE(r.e.authorName)}</option>`).join('')}</select><span class="cpPill" style="margin:0">🪙 ${coinsOf(i)}</span></div>`).join('')}
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><b>${_t('عدد المراكز:', 'Number of places:')}</b><select id="wnN" style="${_cIn}margin:0;width:90px">${[3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option ${n === N ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="cmp-muted">${_t('أول 3 مراكز على المنصة والباقي في قائمة', 'Top 3 on the podium, the rest in a list')}</span></div>
+        ${Array.from({ length: N }, (_, i) => i).map(i => `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="min-width:120px">${medals[i]} ${labs[i]}</b><select data-w="${i}" style="${_cIn}margin:0;flex:1;min-width:220px"><option value="">— ${i === 0 ? _t('اختر', 'Choose') : _t('بدون', 'None')} —</option>${ranked.map((r, k) => `<option value="${r.e.id}" ${pick[i] === r.e.id ? 'selected' : ''}>#${k + 1} ${_cE(r.e.title)} — ${_cE(r.e.authorName)}</option>`).join('')}</select><span class="cmp-muted">🪙</span><input type="number" min="0" data-co="${i}" value="${coinsOf(i)}" style="${_cIn}margin:0;width:90px"></div>`).join('')}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button id="wnReview" class="cmp-btn"><i class="fa-solid fa-clipboard-check"></i> ${_t('مراجعة وتأكيد', 'Review & confirm')}</button><button id="wnX" class="cmp-btn alt">${_t('إلغاء', 'Cancel')}</button></div></div>`;
       box.querySelectorAll('[data-w]').forEach(s => s.onchange = () => { pick[+s.dataset.w] = s.value; });
+      box.querySelectorAll('[data-co]').forEach(s => s.onchange = () => { cust[+s.dataset.co] = Math.max(0, Math.round(+s.value || 0)); });
+      document.getElementById('wnN').onchange = e => { N = +e.target.value; drawPick(); };
       document.getElementById('wnX').onclick = () => _cEntries(c);
       document.getElementById('wnReview').onclick = () => {
         if (!pick[0]) return _cT(_t('اختر الفائز بالمركز الأول', 'Choose the 1st place winner'));
-        if (!pick[1] && pick[2]) return _cT(_t('لا يمكن اختيار الثالث بدون الثاني', 'Cannot pick 3rd without 2nd'));
-        const ch = pick.filter(Boolean); if (new Set(ch).size !== ch.length) return _cT(_t('نفس الخريطة مختارة في أكثر من مركز', 'The same entry is chosen for more than one place'));
+        const pk = pick.slice(0, N), gap = pk.findIndex((v, i) => !v && pk.slice(i).some(Boolean)); if (gap >= 0) return _cT(_t('في مركز فاضي قبل مراكز مختارة — رتّبهم من غير فراغ', 'There is an empty place before filled ones'));
+        const ch = pk.filter(Boolean); if (new Set(ch).size !== ch.length) return _cT(_t('نفس الخريطة مختارة في أكثر من مركز', 'The same entry is chosen for more than one place'));
         const sel = ch.map(id => byId(id));
         const dup = new Set(sel.map(r => r.e.uid)); if (dup.size !== sel.length && !confirm(_t('نفس الطالب في أكثر من مركز. متابعة؟', 'The same student appears in more than one place. Continue?'))) return;
         box.innerHTML = `<div class="cpPanel"><h3>✅ ${_t('تأكيد إعلان الفائزين', 'Confirm winners announcement')}</h3>
@@ -10365,8 +10368,8 @@ async function _cEntries(c) {
 }
 /* ═══ مسابقات الأسئلة ═══ */
 function _qzBuilder(host, init) {
-  const Q = (init && init.length ? init : []).map(x => ({ q: x.q || '', type: x.type || 'choice', opts: (x.options || x.opts || []).slice(), key: x.key == null ? null : x.key, pts: Number(x.points ?? x.pts) || 1 }));
-  if (!Q.length) Q.push({ q: '', type: 'choice', opts: ['', ''], key: null, pts: 1 });
+  const Q = (init && init.length ? init : []).map(x => ({ q: x.q || '', type: x.type || 'choice', opts: (x.options || x.opts || []).slice(), key: x.key == null ? null : x.key, pts: Number(x.points ?? x.pts) || 1, note: x.note || '' }));
+  if (!Q.length) Q.push({ q: '', type: 'choice', opts: ['', ''], key: null, pts: 1, note: '' });
   const draw = () => {
     host.innerHTML = Q.map((x, i) => `<div style="background:var(--bg2,var(--bg3));border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0" data-i="${i}">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>${_t('سؤال', 'Question')} ${i + 1}</b><span style="display:flex;gap:6px"><button type="button" class="cmp-btn alt" data-up="${i}" style="padding:5px 9px">↑</button><button type="button" class="cmp-btn alt" data-dn="${i}" style="padding:5px 9px">↓</button><button type="button" class="cmp-btn danger" data-del="${i}" style="padding:5px 9px">✕</button></span></div>
@@ -10374,25 +10377,26 @@ function _qzBuilder(host, init) {
       <div class="cpGrid"><div><label>${_t('نوع السؤال', 'Type')}</label><select data-f="type" style="${_cIn}"><option value="choice" ${x.type === 'choice' ? 'selected' : ''}>${_t('اختيار من متعدد', 'Multiple choice')}</option><option value="open" ${x.type === 'open' ? 'selected' : ''}>${_t('إجابة مفتوحة (نصية)', 'Open text answer')}</option></select></div>
       <div><label>${_t('الدرجة', 'Points')}</label><input type="number" min="1" max="100" data-f="pts" value="${x.pts}" style="${_cIn}"></div></div>
       ${x.type === 'choice' ? `<label class="cmp-muted">${_t('الاختيارات (اختيار في كل سطر)', 'Options (one per line)')}</label><textarea rows="4" data-f="opts" style="${_cIn}">${_cE(x.opts.join('\n'))}</textarea>
-      <label class="cmp-muted">${_t('الإجابة الصحيحة', 'Correct answer')}</label><select data-f="key" style="${_cIn}"><option value="">— ${_t('بدون إجابة محددة (هصحّحها بنفسي)', 'No key — I will grade manually')} —</option>${x.opts.map((o, j) => o.trim() ? `<option value="${j}" ${x.key === j ? 'selected' : ''}>${j + 1}. ${_cE(o)}</option>` : '').join('')}</select>` : `<div class="cmp-muted">${_t('الإجابات النصية بتظهرلك في صفحة التصحيح وانت تحدد الدرجة.', 'Text answers appear in the grading page where you set the score.')}</div>`}</div>`).join('') + `<button type="button" id="qzAdd" class="cmp-btn alt">+ ${_t('إضافة سؤال', 'Add question')}</button>`;
+      <label class="cmp-muted">${_t('الإجابة الصحيحة', 'Correct answer')}</label><select data-f="key" style="${_cIn}"><option value="">— ${_t('بدون إجابة محددة (هصحّحها بنفسي)', 'No key — I will grade manually')} —</option>${x.opts.map((o, j) => o.trim() ? `<option value="${j}" ${x.key === j ? 'selected' : ''}>${j + 1}. ${_cE(o)}</option>` : '').join('')}</select>` : `<div class="cmp-muted">${_t('الإجابات النصية بتظهرلك في صفحة التصحيح وانت تحدد الدرجة.', 'Text answers appear in the grading page where you set the score.')}</div>`}
+      <label class="cmp-muted">💡 ${_t('ملاحظة / شرح السؤال (تظهر لك في التصحيح وللطالب بعد إعلان النتيجة)', 'Note / explanation (shown to you while grading and to students after results)')}</label><textarea rows="2" data-f="note" style="${_cIn}">${_cE(x.note)}</textarea></div>`).join('') + `<button type="button" id="qzAdd" class="cmp-btn alt">+ ${_t('إضافة سؤال', 'Add question')}</button>`;
     host.querySelectorAll('[data-i]').forEach(box => { const i = +box.dataset.i, x = Q[i];
       box.querySelectorAll('[data-f]').forEach(el => { const f = el.dataset.f;
-        const upd = () => { if (f === 'q') x.q = el.value; else if (f === 'pts') x.pts = Math.max(1, Math.min(100, +el.value || 1)); else if (f === 'opts') x.opts = el.value.split('\n'); else if (f === 'key') x.key = el.value === '' ? null : +el.value; else if (f === 'type') x.type = el.value; };
+        const upd = () => { if (f === 'q') x.q = el.value; else if (f === 'pts') x.pts = Math.max(1, Math.min(100, +el.value || 1)); else if (f === 'opts') x.opts = el.value.split('\n'); else if (f === 'key') x.key = el.value === '' ? null : +el.value; else if (f === 'type') x.type = el.value; else if (f === 'note') x.note = el.value; };
         el.oninput = upd; el.onchange = () => { upd(); if (f === 'type' || f === 'opts') { if (f === 'opts' && x.key != null && !(x.opts[x.key] || '').trim()) x.key = null; draw(); } }; }); });
     host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (Q.length > 1) { Q.splice(+b.dataset.del, 1); draw(); } });
     host.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const i = +b.dataset.up; if (i > 0) { [Q[i - 1], Q[i]] = [Q[i], Q[i - 1]]; draw(); } });
     host.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => { const i = +b.dataset.dn; if (i < Q.length - 1) { [Q[i + 1], Q[i]] = [Q[i], Q[i + 1]]; draw(); } });
-    document.getElementById('qzAdd') && (host.querySelector('#qzAdd').onclick = () => { Q.push({ q: '', type: 'choice', opts: ['', ''], key: null, pts: 1 }); draw(); });
+    document.getElementById('qzAdd') && (host.querySelector('#qzAdd').onclick = () => { Q.push({ q: '', type: 'choice', opts: ['', ''], key: null, pts: 1, note: '' }); draw(); });
   };
   draw();
   return { collect() {
-    const questions = [], keys = [];
+    const questions = [], keys = [], notes = [];
     for (let i = 0; i < Q.length; i++) { const x = Q[i]; if (!x.q.trim()) return { err: _t(`اكتب نص السؤال رقم ${i + 1}`, `Enter text for question ${i + 1}`) };
-      if (x.type === 'open') { questions.push({ q: x.q.trim(), type: 'open', points: x.pts }); keys.push(null); continue; }
+      if (x.type === 'open') { questions.push({ q: x.q.trim(), type: 'open', points: x.pts }); keys.push(null); notes.push(x.note.trim()); continue; }
       const idx = x.opts.map((o, j) => [o.trim(), j]).filter(a => a[0]); if (idx.length < 2) return { err: _t(`السؤال ${i + 1} محتاج اختيارين على الأقل`, `Question ${i + 1} needs at least 2 options`) };
       const kk = x.key == null ? -1 : idx.findIndex(a => a[1] === x.key);
-      questions.push({ q: x.q.trim(), type: 'choice', options: idx.map(a => a[0]), points: x.pts }); keys.push(kk < 0 ? null : kk); }
-    return { questions, keys }; } };
+      questions.push({ q: x.q.trim(), type: 'choice', options: idx.map(a => a[0]), points: x.pts }); keys.push(kk < 0 ? null : kk); notes.push(x.note.trim()); }
+    return { questions, keys, notes }; } };
 }
 const _ms = v => { if (v && typeof v.toMillis === 'function') return v.toMillis(); if (v && v.seconds) return v.seconds * 1000; const t = Date.parse(v || ''); return isNaN(t) ? 0 : t; };
 
@@ -10400,7 +10404,7 @@ async function _qzDetails(c, area) {
   const { db, doc, getDoc, getDocs, collection, query, where, serverTimestamp, updateDoc: _sbUpdateDoc } = _cX();
   const box = document.getElementById('cpEntries'); if (!box || !c) return;
   const loc = v => (v && typeof _isoToCairoLocal === 'function' ? _isoToCairoLocal(v) : ''), iso = v => (v ? (typeof _cairoLocalToIso === 'function' ? _cairoLocalToIso(v) : new Date(v).toISOString()) : '');
-  let na = 0, keys = []; try { na = (await getDocs(query(collection(db, 'competition_answers'), where('compId', '==', c.id)))).docs.length; const k = await getDoc(doc(db, 'competition_quiz_keys', c.id)); keys = k.exists() ? (k.data().keys || []) : []; } catch (e) {}
+  let na = 0, keys = [], notes = []; try { na = (await getDocs(query(collection(db, 'competition_answers'), where('compId', '==', c.id)))).docs.length; const k = await getDoc(doc(db, 'competition_quiz_keys', c.id)); if (k.exists()) { keys = k.data().keys || []; notes = k.data().notes || []; } } catch (e) {}
   const locked = na > 0 || !!c.winners?.length;
   box.innerHTML = `<div class="cpPanel"><h3>🧠 ${_cE(c.title)}</h3><div class="cpChips"><span>📝 ${_t('إجابات مستلمة: ', 'Answers: ')}${na}</span><span>❓ ${(c.questions || []).length} ${_t('سؤال', 'questions')}</span><span>⏳ ${_cpFmt(c.regEnd)}</span></div>
     <input id="qeT" style="${_cIn}" value="${_cE(c.title)}"><textarea id="qeD" rows="2" style="${_cIn}" placeholder="${_t('الوصف', 'Description')}">${_cE(c.desc)}</textarea><textarea id="qeR" rows="2" style="${_cIn}" placeholder="${_t('الشروط', 'Rules')}">${_cE(c.rules)}</textarea>
@@ -10409,15 +10413,17 @@ async function _qzDetails(c, area) {
     <div id="qeQ"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button id="qeGo" class="cmp-btn"><i class="fa-solid fa-floppy-disk"></i> ${_t('حفظ', 'Save')}</button><button id="qeX" class="cmp-btn alt">${_t('إغلاق', 'Close')}</button></div></div>`;
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   let B = null; const qh = document.getElementById('qeQ');
-  if (!locked) B = _qzBuilder(qh, (c.questions || []).map((q, i) => ({ ...q, key: keys[i] == null ? null : keys[i] })));
-  else qh.innerHTML = (c.questions || []).map((q, i) => `<div class="cmp-muted" style="margin:4px 0">${i + 1}. ${_cE(q.q)} <b>(${q.points || 1})</b>${q.type === 'choice' ? ' — ✔ ' + (keys[i] == null ? _t('بدون إجابة محددة', 'no key') : _cE(q.options[keys[i]])) : ' — ' + _t('مفتوح', 'open')}</div>`).join('');
+  if (!locked) B = _qzBuilder(qh, (c.questions || []).map((q, i) => ({ ...q, key: keys[i] == null ? null : keys[i], note: notes[i] || '' })));
+  else qh.innerHTML = (c.questions || []).map((q, i) => `<div class="cmp-muted" style="margin:8px 0">${i + 1}. ${_cE(q.q)} <b>(${q.points || 1})</b>${q.type === 'choice' ? ' — ✔ ' + (keys[i] == null ? _t('بدون إجابة محددة', 'no key') : _cE(q.options[keys[i]])) : ' — ' + _t('مفتوح', 'open')}<textarea rows="2" data-n="${i}" style="${_cIn}margin-top:4px" placeholder="💡 ${_t('ملاحظة / شرح السؤال', 'Note / explanation')}">${_cE(notes[i] || '')}</textarea></div>`).join('');
   document.getElementById('qeX').onclick = () => { box.innerHTML = ''; };
   document.getElementById('qeGo').onclick = async () => {
     const g = i => document.getElementById(i).value, t = g('qeT').trim(); if (!t || !g('qeRe')) return _cT(_t('الاسم والموعد مطلوبين', 'Name and deadline required'));
     const reIso = iso(g('qeRe')), upd = { title: t, desc: g('qeD').trim(), rules: g('qeR').trim(), regEnd: reIso, voteStart: reIso, voteEnd: reIso };
     if (!c.winners?.length) upd.prizeCoins = Math.max(0, +g('qeC') || 0);
     let r = null; if (B) { r = B.collect(); if (r.err) return _cT(r.err); upd.questions = r.questions; }
-    try { await _sbUpdateDoc(doc(db, 'competitions', c.id), upd); if (r) await _cSD(doc(db, 'competition_quiz_keys', c.id), { keys: r.keys, updatedAt: serverTimestamp() }); _cT(_t('تم الحفظ ✅', 'Saved ✅')); renderAdminCompetitions(area); }
+    let nn = null; if (!B) nn = (c.questions || []).map((q, i) => { const el = qh.querySelector(`[data-n="${i}"]`); return el ? el.value.trim() : (notes[i] || ''); });
+    try { await _sbUpdateDoc(doc(db, 'competitions', c.id), upd); if (r) await _cSD(doc(db, 'competition_quiz_keys', c.id), { keys: r.keys, notes: r.notes, updatedAt: serverTimestamp() }); else await _cSD(doc(db, 'competition_quiz_keys', c.id), { keys, notes: nn, updatedAt: serverTimestamp() });
+      if (c.winners?.length) await _sbUpdateDoc(doc(db, 'competitions', c.id), { reveal: (c.questions || []).map((q, i) => ({ key: keys[i] == null ? null : keys[i], note: (r ? r.notes : nn)[i] || '' })) }); _cT(_t('تم الحفظ ✅', 'Saved ✅')); renderAdminCompetitions(area); }
     catch (e) { console.error(e); _cT(_t('فشل الحفظ', 'Save failed')); } };
 }
 
@@ -10426,8 +10432,8 @@ async function _qzAnswers(c) {
   const box = document.getElementById('cpEntries'); if (!box || !c) return;
   box.innerHTML = '<p class="cmp-muted">…</p>'; box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const qs = c.questions || [], max = qs.reduce((a, q) => a + (Number(q.points) || 1), 0);
-  let keys = [], as = [];
-  try { const k = await getDoc(doc(db, 'competition_quiz_keys', c.id)); keys = k.exists() ? (k.data().keys || []) : [];
+  let keys = [], notes = [], as = [];
+  try { const k = await getDoc(doc(db, 'competition_quiz_keys', c.id)); if (k.exists()) { keys = k.data().keys || []; notes = k.data().notes || []; }
     as = (await getDocs(query(collection(db, 'competition_answers'), where('compId', '==', c.id)))).docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) { console.error(e); box.innerHTML = '<p class="cmp-muted">' + _t('تعذّر تحميل الإجابات — شغّل competition-quiz.sql', 'Could not load answers — run competition-quiz.sql') + '</p>'; return; }
   const pts = i => Number(qs[i].points) || 1, auto = i => qs[i].type === 'choice' && keys[i] != null;
   /* scores[a.id] = array: auto ones computed, manual ones from saved scores */
@@ -10441,7 +10447,7 @@ async function _qzAnswers(c) {
       <div class="cmp-muted" style="margin-bottom:10px">${_t('أسئلة الاختيار اللي ليها إجابة بتتصحح تلقائي. الأسئلة المفتوحة أو اللي من غير إجابة محددة: حط الدرجة بنفسك — زرار ⭐ بيدّي الدرجة الكاملة للإجابة المناسبة، و ✖ صفر.', 'Choice questions with a key are graded automatically. For open/no-key questions set the score yourself — ⭐ gives full points to a suitable answer, ✖ gives zero.')}</div>
       ${as.length ? as.sort((x, y) => tot(y) - tot(x) || _ms(x.createdAt) - _ms(y.createdAt)).map(a => `<details class="cpRow" style="display:block;margin-bottom:8px" ${pending(a) ? 'open' : ''}><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;justify-content:space-between"><b>${_cE(a.authorName || a.uid)}</b><span><span class="cpPill ${pending(a) ? 'end' : ''}">${pending(a) ? _t('ناقص تصحيح', 'to grade') : _t('مصحّح', 'graded')}</span><b>${tot(a)} / ${max}</b></span></summary>
         ${qs.map((q, i) => { const ans = (a.answers || [])[i], shown = ans == null || ans === '' ? `<i class="cmp-muted">${_t('بدون إجابة', 'No answer')}</i>` : q.type === 'open' ? _cE(ans) : _cE(q.options[ans] ?? '');
-          return `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border)"><div><b>${i + 1}. ${_cE(q.q)}</b> <span class="cmp-muted">(${pts(i)})</span></div><div style="white-space:pre-wrap;margin:4px 0;padding:8px 10px;background:var(--bg2,var(--bg3));border-radius:8px">${shown}</div>
+          return `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border)"><div><b>${i + 1}. ${_cE(q.q)}</b> <span class="cmp-muted">(${pts(i)})</span></div>${auto(i) ? `<div class="cmp-muted">✔ ${_t('الصحيحة: ', 'Correct: ')}${_cE(q.options[keys[i]])}</div>` : ''}${notes[i] ? `<div style="margin:4px 0;padding:6px 10px;border-inline-start:3px solid #f0c040;background:rgba(240,192,64,.1);border-radius:6px;font-size:12.5px;white-space:pre-wrap">💡 ${_cE(notes[i])}</div>` : ''}<div style="white-space:pre-wrap;margin:4px 0;padding:8px 10px;background:var(--bg2,var(--bg3));border-radius:8px">${shown}</div>
           ${auto(i) ? `<span class="cpPill ${S[a.id][i] ? '' : 'end'}">${S[a.id][i] ? '✔ ' + _t('صحيحة', 'Correct') : '✖ ' + _t('خاطئة', 'Wrong')} · ${S[a.id][i]}</span>` : `<span style="display:inline-flex;gap:6px;align-items:center"><input type="number" min="0" max="${pts(i)}" step="0.5" data-s="${a.id}|${i}" value="${S[a.id][i] ?? ''}" placeholder="—" style="width:80px;${_cIn}margin:0" ${locked ? 'disabled' : ''}><button class="cmp-btn" data-f="${a.id}|${i}" ${locked ? 'disabled' : ''} title="${_t('درجة كاملة', 'Full points')}">⭐</button><button class="cmp-btn alt" data-z="${a.id}|${i}" ${locked ? 'disabled' : ''}>✖</button></span>`}</div>`; }).join('')}</details>`).join('') : '<p class="cmp-muted">' + _t('لا توجد إجابات بعد.', 'No answers yet.') + '</p>'}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button id="qzSave" class="cmp-btn"><i class="fa-solid fa-floppy-disk"></i> ${_t('حفظ الدرجات', 'Save scores')}</button>${locked ? '' : `<button id="qzWin" class="cmp-btn show">🏆 ${_t('اختيار وإعلان الفائزين', 'Pick & announce winners')}</button>`}</div></div>`;
     const setS = (id, i, v) => { S[id][i] = v; dirty.add(id); };
@@ -10458,25 +10464,28 @@ async function _qzAnswers(c) {
     catch (e) { console.error(e); _cT(_t('فشل الحفظ', 'Save failed')); return false; } };
   const pickWinners = () => {
     const ranked = as.slice().sort((x, y) => tot(y) - tot(x) || _ms(x.createdAt) - _ms(y.createdAt)), nP = ranked.filter(pending).length;
-    const pr = [1, .6, .3], coinsOf = i => Math.round((c.prizeCoins || 0) * pr[i]), medals = ['🥇', '🥈', '🥉'], labs = [_t('المركز الأول', '1st place'), _t('المركز الثاني', '2nd place'), _t('المركز الثالث', '3rd place')];
-    const pick = [0, 1, 2].map(i => ranked[i] ? ranked[i].id : '');
+    const pr = [1, .6, .3], cust = {}, coinsOf = i => cust[i] != null ? cust[i] : Math.round((c.prizeCoins || 0) * (pr[i] || 0)), medals = ['🥇', '🥈', '🥉', '🏅', '🏅', '🏅', '🏅', '🏅', '🏅', '🏅'], labs = Array.from({ length: 10 }, (_, i) => [_t('المركز الأول', '1st place'), _t('المركز الثاني', '2nd place'), _t('المركز الثالث', '3rd place')][i] || _t('المركز ', 'Place ') + (i + 1));
+    let N = 3; const pick = Array.from({ length: 10 }, (_, i) => ranked[i] ? ranked[i].id : '');
     const dp = () => { box.innerHTML = `<div class="cpPanel"><h3>🏆 ${_t('اختيار الفائزين: ', 'Select winners: ')}${_cE(c.title)}</h3>
       ${nP ? `<p class="cmp-muted" style="color:#b45309">⚠️ ${nP} ${_t('إجابة لسه فيها أسئلة من غير درجة (بتتحسب صفر).', 'answers still have ungraded questions (counted as 0).')}</p>` : ''}
       <p class="cmp-muted">${_t('الترتيب بالدرجة (والأسبق عند التعادل). الاقتراح تلقائي لكن القرار ليك.', 'Ranked by score (earlier submission breaks ties). Defaults are suggestions — the decision is yours.')}</p>
       <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px"><tbody>${ranked.slice(0, 15).map((a, i) => `<tr style="border-top:1px solid var(--border)"><td style="padding:6px">${i + 1}</td><td style="padding:6px">${_cE(a.authorName)}</td><td style="padding:6px;text-align:center"><b>${tot(a)}</b> / ${max}</td></tr>`).join('')}</tbody></table>
-      ${[0, 1, 2].map(i => `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="min-width:120px">${medals[i]} ${labs[i]}</b><select data-w="${i}" style="${_cIn}margin:0;flex:1;min-width:220px"><option value="">— ${i === 0 ? _t('اختر', 'Choose') : _t('بدون', 'None')} —</option>${ranked.map((a, k) => `<option value="${a.id}" ${pick[i] === a.id ? 'selected' : ''}>#${k + 1} ${_cE(a.authorName)} — ${tot(a)}/${max}</option>`).join('')}</select><span class="cpPill" style="margin:0">🪙 ${coinsOf(i)}</span></div>`).join('')}
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><b>${_t('عدد المراكز:', 'Number of places:')}</b><select id="wnN" style="${_cIn}margin:0;width:90px">${[3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option ${n === N ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="cmp-muted">${_t('أول 3 مراكز على المنصة والباقي في قائمة', 'Top 3 on the podium, the rest in a list')}</span></div>
+      ${Array.from({ length: N }, (_, i) => i).map(i => `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="min-width:120px">${medals[i]} ${labs[i]}</b><select data-w="${i}" style="${_cIn}margin:0;flex:1;min-width:220px"><option value="">— ${i === 0 ? _t('اختر', 'Choose') : _t('بدون', 'None')} —</option>${ranked.map((a, k) => `<option value="${a.id}" ${pick[i] === a.id ? 'selected' : ''}>#${k + 1} ${_cE(a.authorName)} — ${tot(a)}/${max}</option>`).join('')}</select><span class="cmp-muted">🪙</span><input type="number" min="0" data-co="${i}" value="${coinsOf(i)}" style="${_cIn}margin:0;width:90px"></div>`).join('')}
       <p class="cmp-muted" style="color:#b45309;margin:10px 0">⚠️ ${_t('الإعلان نهائي: هيتمنح العملات ويتقفل باب المسابقة ولا يمكن التراجع.', 'This is final: coins are awarded and it cannot be undone.')}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="wnGo" class="cmp-btn"><i class="fa-solid fa-trophy"></i> ${_t('تأكيد وإعلان الفائزين', 'Confirm & announce')}</button><button id="wnX" class="cmp-btn alt">${_t('رجوع', 'Back')}</button></div></div>`;
       box.querySelectorAll('[data-w]').forEach(s => s.onchange = () => { pick[+s.dataset.w] = s.value; });
+      box.querySelectorAll('[data-co]').forEach(s => s.onchange = () => { cust[+s.dataset.co] = Math.max(0, Math.round(+s.value || 0)); });
+      document.getElementById('wnN').onchange = e => { N = +e.target.value; dp(); };
       document.getElementById('wnX').onclick = () => _qzAnswers(c);
       document.getElementById('wnGo').onclick = async (ev) => {
         if (!pick[0]) return _cT(_t('اختر الفائز بالمركز الأول', 'Choose the 1st place winner'));
-        if (!pick[1] && pick[2]) return _cT(_t('لا يمكن اختيار الثالث بدون الثاني', 'Cannot pick 3rd without 2nd'));
-        const ch = pick.filter(Boolean); if (new Set(ch).size !== ch.length) return _cT(_t('نفس المشارك في أكثر من مركز', 'Same participant in more than one place'));
+        const pk = pick.slice(0, N), gap = pk.findIndex((v, i) => !v && pk.slice(i).some(Boolean)); if (gap >= 0) return _cT(_t('في مركز فاضي قبل مراكز مختارة — رتّبهم من غير فراغ', 'There is an empty place before filled ones'));
+        const ch = pk.filter(Boolean); if (new Set(ch).size !== ch.length) return _cT(_t('نفس المشارك في أكثر من مركز', 'Same participant in more than one place'));
         if (!confirm(_t('تأكيد إعلان الفائزين ومنح الجوائز؟ لا يمكن التراجع.', 'Announce winners and award prizes? This cannot be undone.'))) return;
         const sel = ch.map(id => as.find(a => a.id === id)); ev.target.disabled = true;
         try { for (let i = 0; i < sel.length; i++) { const co = coinsOf(i); if (co > 0) await _sbUpdateDoc(doc(db, 'users', sel[i].uid), { coins: increment(co), coinsEarnedTotal: increment(co) }); }
-          await _sbUpdateDoc(doc(db, 'competitions', c.id), { winners: sel.map((a, i) => ({ place: i + 1, entryId: '', uid: a.uid, name: a.authorName || '', title: '', score: tot(a), max, coins: coinsOf(i) })), status: 'closed' });
+          await _sbUpdateDoc(doc(db, 'competitions', c.id), { winners: sel.map((a, i) => ({ place: i + 1, entryId: '', uid: a.uid, name: a.authorName || '', title: '', score: tot(a), max, coins: coinsOf(i) })), reveal: qs.map((q, i) => ({ key: keys[i] == null ? null : keys[i], note: notes[i] || '' })), status: 'closed' });
           _cT(_t('تم إعلان الفائزين ومنح الجوائز 🏆', 'Winners announced and prizes awarded 🏆')); renderAdminCompetitions();
         } catch (er) { console.error(er); _cT(_t('حصل خطأ أثناء الإعلان — راجع الفائزين قبل المحاولة تاني', 'Error while announcing — check winners before retrying')); ev.target.disabled = false; } }; };
     dp(); };
