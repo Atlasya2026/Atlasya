@@ -5281,7 +5281,7 @@ const updateDoc = async (ref, ...rest) => _sbUpdateDoc(ref, ...(await Promise.al
             });
             if (referredBy && referredBy !== cred.user.uid) {
                 try {
-                    const reward = await window._applyCoinBoost(referredBy, 30);
+                    const reward = await window._applyCoinBoost(referredBy, 50);
                     await updateDoc(doc(db, "users", referredBy), {
                         coins: increment(reward),
                         coinsEarnedTotal: increment(reward),
@@ -5331,7 +5331,7 @@ const updateDoc = async (ref, ...rest) => _sbUpdateDoc(ref, ...(await Promise.al
                 });
                 if (referredBy && referredBy !== user.uid) {
                     try {
-                        const reward = await window._applyCoinBoost(referredBy, 30);
+                        const reward = await window._applyCoinBoost(referredBy, 50);
                         await updateDoc(doc(db, "users", referredBy), {
                             coins: increment(reward),
                             coinsEarnedTotal: increment(reward),
@@ -9452,9 +9452,10 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
                     ${o.code ? `<button class="fc-code" type="button" onclick="fcCopyCode(this.dataset.c)" data-c="${escapeHtml(o.code)}"><i class="fa-regular fa-copy"></i> ${escapeHtml(o.code)}</button>` : ''}
                     <span class="fc-left" data-left></span>
                 </div>
-                <button class="fc-btn fc-btn-gold" type="button" onclick="fcGo('${String(page).replace(/[^a-z0-9_]/gi, '')}')">${fcT('احصل على العرض', 'Get this offer')} <i class="fa-solid ${_hmArrow()}"></i></button>
+                <button class="fc-btn fc-btn-gold" type="button" onclick="fcGoCta('${String(page).replace(/[^a-z0-9_]/gi, '')}')">${fcT('احصل على العرض', 'Get this offer')} <i class="fa-solid ${_hmArrow()}"></i></button>
             </div>`;
         }
+        function fcGoCta(p) { if (p === 'invite') return goSettings('invite'); if (p === 'appreviews') return goSettings('appinfo'); fcGo(p); }
         function fcCopyCode(c) {
             const ok = () => showToast(fcT('تم نسخ الكود: ', 'Code copied: ') + c);
             try { navigator.clipboard.writeText(c).then(ok, ok); } catch (e) { ok(); }
@@ -9623,7 +9624,7 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
                     const pg = String(o.ctaPage || 'account').replace(/[^a-z0-9_]/gi, '');
                     wrap.insertAdjacentHTML('beforeend', `<div class="fc-slide"><span class="fc-badge"><i class="fa-solid fa-gift" style="font-size:10px"></i> THE FINAL DEALS</span>
                         <h1 class="fc-h1"><span>${escapeHtml(t || '')}</span></h1>${ds ? `<p class="fc-sub">${escapeHtml(ds)}</p>` : ''}
-                        <div class="fc-cta"><button class="fc-btn fc-btn-gold" type="button" onclick="fcGo('${pg}')">${isAR ? 'احصل على العرض' : 'Get this offer'} <i class="fa-solid ${_hmArrow()}"></i></button>
+                        <div class="fc-cta"><button class="fc-btn fc-btn-gold" type="button" onclick="fcGoCta('${pg}')">${isAR ? 'احصل على العرض' : 'Get this offer'} <i class="fa-solid ${_hmArrow()}"></i></button>
                         <button class="fc-btn fc-btn-glass" type="button" onclick="fcScrollTo('fcDeals')">${isAR ? 'كل العروض' : 'All offers'}</button></div></div>`);
                 });
                 const slides = [...wrap.querySelectorAll('.fc-slide')]; let cur = 0, timer = null;
@@ -15574,7 +15575,7 @@ window.openConsultationModal = function () { csTab('book'); };
 
         /* ═══════════ إصدار التطبيق + نافذة التحديث الإجباري (مرة واحدة) + معلومات التطبيق + تقييمات ═══════════
            لما تنزّل نسخة جديدة: غيّر ATL_APP_VERSION هنا + "version" في version.json بنفس القيمة → زر التحديث في الإعدادات بيتفتح للطلبة. */
-        window.ATL_APP_VERSION = '2026.12.11.2';
+        window.ATL_APP_VERSION = '2026.12.11.4';
         try { localStorage.setItem('atl_app_ver_running', window.ATL_APP_VERSION); } catch (e) {}
 
         window.atlCheckVersion = async function () {
@@ -18030,7 +18031,7 @@ async function csAdmShowLink(id, btn) {
                             <i class="fa-solid fa-coins"></i>
                         </div>
                         <div>
-                            <div style="font-size:14px;font-weight:700;">${isAR?`اكسب 30 عملة عن كل صديق`:`Earn 30 coins per friend`}</div>
+                            <div style="font-size:14px;font-weight:700;">${isAR?`اكسب 50 عملة عن كل صديق — وصديقك كمان ياخد 50`:`Earn 50 coins per friend — and your friend gets 50 too`}</div>
                             <div style="font-size:12px;color:var(--muted);">${isAR?'يشترك صديقك عن طريق رابطك وتحصل أنت على المكافأة فوراً':'Your friend joins through your link and you get the reward instantly'}</div>
                         </div>
                     </div>
