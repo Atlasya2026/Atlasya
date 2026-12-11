@@ -5582,6 +5582,7 @@ const podium = (c, es) => { const all = c.winners || [], ws = all.slice(0, 3), r
 async function quizView(body) {
   const c = S.comp, [k, l, t] = phase(c), uid = currentUid, qs = Array.isArray(c.questions) ? c.questions : [];
   const me = uid ? await getDoc(doc(db, 'competition_answers', c.id + '_' + uid)).then(d => d.exists() ? d.data() : null).catch(() => null) : null;
+  const res = me ? await rpc(db, 'quiz_my_result', { p_comp: c.id }).catch(() => null) : null;
   const np = await rpc(db, 'quiz_participants', { p_comp: c.id }).catch(() => null);
   const maxPts = qs.reduce((a, q) => a + (Number(q.points) || 1), 0);
   const ruleLines = String(c.rules || '').split(/\r?\n+/).map(x => x.replace(/^\s*[-•*·\d٠-٩]+[.)\-]?\s*/, '').trim()).filter(Boolean);
@@ -5596,7 +5597,9 @@ async function quizView(body) {
   </div>
   ${podium(c, [])}
   ${me && me.graded && me.total != null && c.winners && c.winners.length ? `<div class="cmp-res"><span style="font-size:30px">📊</span><div><span class="cmp-muted">${T('نتيجتك', 'Your result')}</span><br><b>${E(me.total)} / ${maxPts}</b></div></div>` : ''}
-  ${me ? `<div class="cmp-done">✅ ${T('تم استلام إجاباتك — هنراجعها ونعلن النتائج قريبًا.', 'Your answers were received — results will be announced soon.')}</div><details class="cmp-box"><summary style="cursor:pointer;font-weight:800">${T('إجاباتي', 'My answers')}</summary>${qs.map((q, i) => { const rv = (c.reveal || [])[i] || {}, my = (me.answers || [])[i], ok = q.type === 'choice' && rv.key != null ? my === rv.key : null;
+  ${me && res && res.keys ? (() => { let got = 0, mx = 0, wrong = 0, pend = 0; qs.forEach((q, i) => { const p = Number(q.points) || 1; if (q.type === 'choice' && res.keys[i] != null) { mx += p; if ((me.answers || [])[i] === res.keys[i]) got += p; else wrong++; } else pend++; });
+    return `<div class="cmp-res"><span style="font-size:30px">${wrong ? '📊' : '🎉'}</span><div><span class="cmp-muted">${T('درجتك', 'Your score')}</span><br><b>${got} / ${mx}</b>${wrong ? `<br><span class="cmp-muted">❌ ${wrong} ${T('إجابة غلط — شوفها تحت مع الإجابة الصح', 'wrong — see them below with the correct answers')}</span>` : ''}${pend ? `<br><span class="cmp-muted">⏳ ${pend} ${T('سؤال لسه هيتراجع يدويًا', 'question(s) pending manual review')}</span>` : ''}</div></div>`; })() : ''}
+  ${me ? `<div class="cmp-done">✅ ${T('تم استلام إجاباتك — هنراجعها ونعلن النتائج قريبًا.', 'Your answers were received — results will be announced soon.')}</div><details class="cmp-box" ${res ? 'open' : ''}><summary style="cursor:pointer;font-weight:800">${T('إجاباتي', 'My answers')}</summary>${qs.map((q, i) => { const rv = (res && res.keys ? { key: res.keys[i], note: (res.notes || [])[i] } : (c.reveal || [])[i]) || {}, my = (me.answers || [])[i], ok = q.type === 'choice' && rv.key != null ? my === rv.key : null;
       return `<div style="margin-top:10px"><b>${i + 1}. ${E(q.q)}</b> ${ok === true ? '<span class="cmp-pst">✅</span>' : ok === false ? '<span class="cmp-pst">❌</span>' : ''}<div class="cmp-ans">${ansTxt(q, my)}</div>${ok === false ? `<div class="cmp-muted" style="margin-top:4px">✔ ${T('الإجابة الصحيحة: ', 'Correct answer: ')}${E((q.options || [])[rv.key] ?? '')}</div>` : ''}${rv.note ? `<div class="cmp-ans" style="border-style:solid;border-color:#f0c040">💡 ${E(rv.note)}</div>` : ''}</div>`; }).join('')}</details>`
     : k === 'reg' ? (uid ? form : `<div class="cmp-card">${T('سجّل دخولك عشان تشارك.', 'Sign in to participate.')}</div>`)
     : (c.winners && c.winners.length ? '' : `<div class="cmp-card"><b>${k === 'soon' ? T('المسابقة لسه ما بدأتش', 'This competition has not started yet') : T('انتهى وقت المشاركة', 'The submission period is over')}</b></div>`)}`;
@@ -15575,7 +15578,7 @@ window.openConsultationModal = function () { csTab('book'); };
 
         /* ═══════════ إصدار التطبيق + نافذة التحديث الإجباري (مرة واحدة) + معلومات التطبيق + تقييمات ═══════════
            لما تنزّل نسخة جديدة: غيّر ATL_APP_VERSION هنا + "version" في version.json بنفس القيمة → زر التحديث في الإعدادات بيتفتح للطلبة. */
-        window.ATL_APP_VERSION = '2026.12.11.4';
+        window.ATL_APP_VERSION = '2026.12.11.5';
         try { localStorage.setItem('atl_app_ver_running', window.ATL_APP_VERSION); } catch (e) {}
 
         window.atlCheckVersion = async function () {
