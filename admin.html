@@ -10251,17 +10251,30 @@ async function renderAdminCompetitions(area) {
   const iso = v => (typeof _cairoLocalToIso === 'function' ? _cairoLocalToIso(v) : (v ? new Date(v).toISOString() : ''));
   area.innerHTML = `<div class="page-header"><h2>🏅 ${_t("المسابقات", "Competitions")}</h2><p>${_t("مسابقات خرائط أو مسابقات أسئلة: أنشئ المسابقة، راجع المشاركات/الإجابات، ثم أعلن الفائزين (التواريخ بتوقيت القاهرة).", "Map or quiz competitions: create, review entries/answers, then announce the winners (dates are in Cairo time).")}</p></div>
   <div style="background:var(--bg3);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:18px"><b>${_t("مسابقة جديدة", "New Competition")}</b><br><br>
-  <select id="cpType" style="${_cIn}"><option value="map">🗺️ ${_t("مسابقة خرائط (تصويت)", "Map competition (voting)")}</option><option value="quiz">🧠 ${_t("مسابقة أسئلة", "Quiz competition")}</option></select>
+  <select id="cpType" style="${_cIn}"><option value="map">🗺️ ${_t("مسابقة خرائط (تصويت)", "Map competition (voting)")}</option><option value="quiz">🧠 ${_t("مسابقة أسئلة", "Quiz competition")}</option><option value="decide">⚡ ${_t("60 Seconds to Decide (قرارات سريعة)", "60 Seconds to Decide (fast decisions)")}</option></select>
   <input id="cpT" style="${_cIn}" placeholder="${_t("اسم المسابقة", "Competition name")}"><textarea id="cpD" rows="2" style="${_cIn}" placeholder="${_t("الوصف", "Description")}"></textarea><textarea id="cpR" rows="2" style="${_cIn}" placeholder="${_t("شروط المشاركة", "Participation rules")}"></textarea>
   <label class="cmp-muted" id="cpReL">${_t("نهاية التسجيل", "Registration ends")}</label><input id="cpRe" type="datetime-local" style="${_cIn}"><div id="cpMapOnly"><label class="cmp-muted">${_t("بداية التصويت", "Voting starts")}</label><input id="cpVs" type="datetime-local" style="${_cIn}"><label class="cmp-muted">${_t("نهاية التصويت", "Voting ends")}</label><input id="cpVe" type="datetime-local" style="${_cIn}">
   <select id="cpM" style="${_cIn}"><option value="public">${_t("تصويت الجمهور", "Public vote")}</option><option value="jury">${_t("لجنة التحكيم", "Jury panel")}</option><option value="mixed">${_t("تقييم مشترك", "Combined (public + jury)")}</option></select>
-  <input id="cpP" type="number" min="0" max="100" value="30" style="${_cIn}" placeholder="${_t("نسبة تصويت الجمهور % (للمشترك)", "Public vote weight % (for combined)")}"></div><div id="cpQzBox" style="display:none"><label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:13px"><input type="checkbox" id="cpInst" checked> ⚡ ${_t("إظهار النتيجة والإجابات الصح للطالب فور إرساله", "Show result & correct answers to the student right after submitting")}</label><b>❓ ${_t("الأسئلة", "Questions")}</b><div id="cpQz"></div></div><input id="cpC" type="number" min="0" value="0" style="${_cIn}" placeholder="${_t("عملات ATLAS للفائز الأول (والثاني 60% والثالث 30%)", "ATLAS coins for 1st place (2nd gets 60%, 3rd gets 30%)")}">
+  <input id="cpP" type="number" min="0" max="100" value="30" style="${_cIn}" placeholder="${_t("نسبة تصويت الجمهور % (للمشترك)", "Public vote weight % (for combined)")}"></div><div id="cpDcBox" style="display:none"><input id="cpDcTag" style="${_cIn}" value="Think Fast. Decide Smart." placeholder="Tagline"><div class="cpGrid"><div><label>${_t("بداية المسابقة (القاهرة)", "Starts (Cairo)")}</label><input id="cpDcStart" type="datetime-local" style="${_cIn}"></div><div><label>${_t("ثواني كل جولة (افتراضي)", "Default seconds / round")}</label><input id="cpDcSec" type="number" min="10" max="600" value="60" style="${_cIn}"></div></div>
+  <div class="cpGrid"><div><label>🥇 ${_t("عملات المركز الأول", "1st coins")}</label><input id="cpDcP1" type="number" min="0" value="1500" style="${_cIn}"></div><div><label>🥈 ${_t("الثاني", "2nd")}</label><input id="cpDcP2" type="number" min="0" value="1000" style="${_cIn}"></div><div><label>🥉 ${_t("الثالث", "3rd")}</label><input id="cpDcP3" type="number" min="0" value="500" style="${_cIn}"></div></div>
+  <label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px"><input type="checkbox" id="cpDcInst"> 🧭 ${_t("إظهار نتيجة القرار فورًا بعد كل جولة (غير مفضّل في المنافسة الرسمية)", "Show decision outcome right after each round (not for official runs)")}</label><b>🎯 ${_t("الجولات", "Rounds")}</b><div id="cpDc"></div></div>
+  <div id="cpQzBox" style="display:none"><label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:13px"><input type="checkbox" id="cpInst" checked> ⚡ ${_t("إظهار النتيجة والإجابات الصح للطالب فور إرساله", "Show result & correct answers to the student right after submitting")}</label><b>❓ ${_t("الأسئلة", "Questions")}</b><div id="cpQz"></div></div><input id="cpC" type="number" min="0" value="0" style="${_cIn}" placeholder="${_t("عملات ATLAS للفائز الأول (والثاني 60% والثالث 30%)", "ATLAS coins for 1st place (2nd gets 60%, 3rd gets 30%)")}">
   <button id="cpGo" style="padding:10px 18px;border:0;border-radius:10px;background:var(--green3);color:#fff;font-weight:700;cursor:pointer">${_t("إنشاء ونشر", "Create & Publish")}</button></div>
-  <div id="cpList">${cs.map(c => { const [sk, sl] = _cpState(c), hid = c.status === 'hidden'; return `<div class="cpRow ${hid ? 'hid' : ''}"><div><b>${c.type === 'quiz' ? '🧠' : '🗺️'} ${_cE(c.title)}</b><br><span class="cpPill ${sk}">${sl}</span>${c.winners?.length ? `<span class="cpPill">🏆 ${_t('أُعلن الفائزون', 'Winners announced')}</span>` : ''}</div><div class="cpA">${c.type === 'quiz' ? `<button data-q="${c.id}" class="cmp-btn"><i class="fa-solid fa-list-check"></i> ${_t("الإجابات والتصحيح", "Answers & grading")}</button>` : `<button data-m="${c.id}" class="cmp-btn"><i class="fa-solid fa-images"></i> ${_t("المشاركات", "Entries")}</button>`}<button data-d="${c.id}" class="cmp-btn alt"><i class="fa-solid fa-pen-to-square"></i> ${_t("التفاصيل والتعديل", "Details & Edit")}</button><button data-h="${c.id}" class="cmp-btn ${hid ? 'show' : 'alt'}"><i class="fa-solid ${hid ? 'fa-eye' : 'fa-eye-slash'}"></i> ${hid ? _t("إظهار", "Show") : _t("إخفاء", "Hide")}</button></div></div>`; }).join('') || '<p class="cmp-muted">' + _t('لا توجد مسابقات.', 'No competitions yet.') + '</p>'}</div><div id="cpEntries"></div>`;
+  <div id="cpList">${cs.map(c => { const [sk, sl] = _cpState(c), hid = c.status === 'hidden'; return `<div class="cpRow ${hid ? 'hid' : ''}"><div><b>${c.type === 'quiz' ? '🧠' : c.type === 'decide' ? '⚡' : '🗺️'} ${_cE(c.title)}</b><br><span class="cpPill ${sk}">${sl}</span>${c.winners?.length ? `<span class="cpPill">🏆 ${_t('أُعلن الفائزون', 'Winners announced')}</span>` : ''}</div><div class="cpA">${c.type === 'decide' ? `<button data-dc="${c.id}" class="cmp-btn"><i class="fa-solid fa-bolt"></i> ${_t("المتسابقين والتقييم", "Participants & grading")}</button>` : c.type === 'quiz' ? `<button data-q="${c.id}" class="cmp-btn"><i class="fa-solid fa-list-check"></i> ${_t("الإجابات والتصحيح", "Answers & grading")}</button>` : `<button data-m="${c.id}" class="cmp-btn"><i class="fa-solid fa-images"></i> ${_t("المشاركات", "Entries")}</button>`}<button data-d="${c.id}" class="cmp-btn alt"><i class="fa-solid fa-pen-to-square"></i> ${_t("التفاصيل والتعديل", "Details & Edit")}</button><button data-h="${c.id}" class="cmp-btn ${hid ? 'show' : 'alt'}"><i class="fa-solid ${hid ? 'fa-eye' : 'fa-eye-slash'}"></i> ${hid ? _t("إظهار", "Show") : _t("إخفاء", "Hide")}</button></div></div>`; }).join('') || '<p class="cmp-muted">' + _t('لا توجد مسابقات.', 'No competitions yet.') + '</p>'}</div><div id="cpEntries"></div>`;
   const _newQ = _qzBuilder(document.getElementById('cpQz'), []);
-  document.getElementById('cpType').onchange = e => { const q = e.target.value === 'quiz'; document.getElementById('cpMapOnly').style.display = q ? 'none' : ''; document.getElementById('cpQzBox').style.display = q ? '' : 'none'; document.getElementById('cpReL').textContent = q ? _t('آخر موعد لإرسال الإجابات', 'Answers deadline') : _t('نهاية التسجيل', 'Registration ends'); };
+  const _newDc = _dcBuilder(document.getElementById('cpDc'), []);
+  document.getElementById('cpType').onchange = e => { const v = e.target.value, q = v === 'quiz', d = v === 'decide'; document.getElementById('cpMapOnly').style.display = (q || d) ? 'none' : ''; document.getElementById('cpQzBox').style.display = q ? '' : 'none'; document.getElementById('cpDcBox').style.display = d ? '' : 'none'; document.getElementById('cpC').style.display = d ? 'none' : ''; document.getElementById('cpReL').textContent = d ? _t('نهاية المسابقة', 'Competition ends') : q ? _t('آخر موعد لإرسال الإجابات', 'Answers deadline') : _t('نهاية التسجيل', 'Registration ends'); };
   document.getElementById('cpGo').onclick = async () => {
     const g = i => document.getElementById(i).value, t = g('cpT').trim();
+    if (g('cpType') === 'decide') {
+      if (!t || !g('cpRe') || !g('cpDcStart')) return _cT(_t('الاسم وتاريخ البداية والنهاية مطلوبين', 'Name, start and end are required'));
+      const st = iso(g('cpDcStart')), en = iso(g('cpRe')); if (st >= en) return _cT(_t('البداية لازم تسبق النهاية', 'Start must be before end'));
+      const r = _newDc.collect(); if (r.err) return _cT(r.err);
+      const meta = _dcMeta(r, { tagline: g('cpDcTag').trim() || 'Think Fast. Decide Smart.', secs: Math.max(10, +g('cpDcSec') || 60), instant: document.getElementById('cpDcInst').checked, prizes: [+g('cpDcP1') || 0, +g('cpDcP2') || 0, +g('cpDcP3') || 0] });
+      try { const ref = await addDoc(collection(db, 'competitions'), { title: t, desc: g('cpD').trim(), rules: g('cpR').trim(), type: 'decide', status: 'open', regEnd: en, voteStart: st, voteEnd: en, mode: 'decide', publicPct: 0, ...meta, winners: [], createdAt: serverTimestamp() });
+        await _cSD(doc(db, 'competition_decide', ref.id), { rounds: r.rounds, keys: r.keys, updatedAt: serverTimestamp() });
+        _cT(_t('تم إنشاء مسابقة 60 Seconds to Decide ✅', '60 Seconds to Decide created ✅')); renderAdminCompetitions(area); } catch (er) { console.error(er); _cT(_t('فشل الإنشاء — شغّل competition-decide.sql في Supabase', 'Failed — run competition-decide.sql in Supabase')); }
+      return; }
     if (g('cpType') === 'quiz') {
       if (!t || !g('cpRe')) return _cT(_t('الاسم وموعد الإغلاق مطلوبين', 'Name and deadline are required'));
       const r = _newQ.collect(); if (r.err) return _cT(r.err);
@@ -10276,7 +10289,8 @@ async function renderAdminCompetitions(area) {
   area.querySelectorAll('[data-h]').forEach(b => b.onclick = async () => { const c = cs.find(x => x.id === b.dataset.h); if (!c) return;
     if (c.status === 'hidden') { await _sbUpdateDoc(doc(db, 'competitions', c.id), { status: c.winners?.length ? 'closed' : 'open' }); _cT(_t('تم إظهار المسابقة للطلبة', 'Competition is visible to students again')); renderAdminCompetitions(area); return; }
     if (confirm(_t('إخفاء المسابقة عن الطلبة؟ (تقدر تظهرها تاني في أي وقت)', 'Hide this competition from students? (You can show it again anytime)'))) { await _sbUpdateDoc(doc(db, 'competitions', c.id), { status: 'hidden' }); _cT(_t('تم إخفاء المسابقة', 'Competition hidden')); renderAdminCompetitions(area); } });
-  area.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const c = cs.find(c => c.id === b.dataset.d); c.type === 'quiz' ? _qzDetails(c, area) : _cDetails(c, area); });
+  area.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const c = cs.find(c => c.id === b.dataset.d); c.type === 'quiz' ? _qzDetails(c, area) : c.type === 'decide' ? _dcDetails(c, area) : _cDetails(c, area); });
+  area.querySelectorAll('[data-dc]').forEach(b => b.onclick = () => _dcRuns(cs.find(c => c.id === b.dataset.dc)));
   area.querySelectorAll('[data-q]').forEach(b => b.onclick = () => _qzAnswers(cs.find(c => c.id === b.dataset.q)));
   area.querySelectorAll('[data-m]').forEach(b => b.onclick = () => _cEntries(cs.find(c => c.id === b.dataset.m)));
 }
@@ -10493,6 +10507,166 @@ async function _qzAnswers(c) {
     dp(); };
   draw();
 }
+/* ═══ 60 SECONDS TO DECIDE (إدارة) ═══ */
+const _DC_CATS = ['GIS', 'Remote Sensing', 'Surveying', 'Urban Planning', 'Spatial Analysis', 'Hydrology', 'Disaster Management', 'Network Analysis', 'Geodesy', 'GeoAI'];
+const _dcBlank = () => ({ title: '', category: 'GIS', difficulty: 'medium', desc: '', imageUrl: '', info: '', q: '', opts: [{ t: '', partial: 0, fb: '' }, { t: '', partial: 0, fb: '' }, { t: '', partial: 0, fb: '' }, { t: '', partial: 0, fb: '' }], correct: null, allowExplain: true, time: '', pts: { decision: 5, speed: 2, explain: 2, info: 1 } });
+function _dcBuilder(host, initRounds, initKeys) {
+  const R = (initRounds && initRounds.length ? initRounds : [null]).map((r, i) => { if (!r) return _dcBlank(); const k = (initKeys || [])[i] || {};
+    return { title: r.title || '', category: r.category || 'GIS', difficulty: r.difficulty || 'medium', desc: r.desc || '', imageUrl: r.imageUrl || '', info: r.info || '', q: r.q || '', allowExplain: !!r.allowExplain, time: r.time || '', pts: { decision: 0, speed: 0, explain: 0, info: 0, ...(r.pts || {}) },
+      opts: (r.options || []).map((t, j) => ({ t, partial: Math.round((((k.partial || {})[j]) || 0) * 100), fb: (k.feedback || [])[j] || '' })), correct: k.correct == null ? null : k.correct }; });
+  const open = new Set([0]);
+  const draw = () => {
+    host.innerHTML = R.map((x, i) => `<details class="cpPanel" data-r="${i}" ${open.has(i) ? 'open' : ''} style="margin:10px 0"><summary style="cursor:pointer;font-weight:800">⚡ ${_t('الجولة', 'Round')} ${i + 1}${x.title ? ' — ' + _cE(x.title) : ''} <span class="cmp-muted">(${Object.values(x.pts).reduce((a, b) => a + (+b || 0), 0)} ${_t('نقطة', 'pts')})</span></summary>
+      <div style="display:flex;gap:6px;justify-content:flex-end;margin:8px 0"><button type="button" class="cmp-btn alt" data-up="${i}" style="padding:5px 9px">↑</button><button type="button" class="cmp-btn alt" data-dn="${i}" style="padding:5px 9px">↓</button><button type="button" class="cmp-btn alt" data-dup="${i}" style="padding:5px 9px">⧉</button><button type="button" class="cmp-btn danger" data-del="${i}" style="padding:5px 9px">✕</button></div>
+      <input data-f="title" style="${_cIn}" placeholder="${_t('عنوان السيناريو (مثال: FLOOD EMERGENCY)', 'Scenario title (e.g. FLOOD EMERGENCY)')}" value="${_cE(x.title)}">
+      <div class="cpGrid"><div><label>${_t('المجال', 'Category')}</label><select data-f="category" style="${_cIn}">${_DC_CATS.map(c => `<option ${c === x.category ? 'selected' : ''}>${c}</option>`).join('')}</select></div><div><label>${_t('الصعوبة', 'Difficulty')}</label><select data-f="difficulty" style="${_cIn}">${['easy', 'medium', 'hard'].map(c => `<option value="${c}" ${c === x.difficulty ? 'selected' : ''}>${{ easy: _t('سهل', 'Easy'), medium: _t('متوسط', 'Medium'), hard: _t('صعب', 'Hard') }[c]}</option>`).join('')}</select></div><div><label>${_t('زمن الجولة بالثواني (فاضي = الافتراضي)', 'Round seconds (blank = default)')}</label><input type="number" min="10" max="600" data-f="time" value="${_cE(x.time)}" style="${_cIn}"></div></div>
+      <textarea rows="3" data-f="desc" style="${_cIn}" placeholder="${_t('وصف الموقف / السيناريو', 'Scenario description')}">${_cE(x.desc)}</textarea>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><input data-f="imageUrl" style="${_cIn}margin:0;flex:1;min-width:200px" placeholder="${_t('رابط صورة / خريطة (اختياري)', 'Image / map URL (optional)')}" value="${_cE(x.imageUrl)}"><label class="cmp-btn alt" style="cursor:pointer">📷 ${_t('رفع صورة', 'Upload')}<input type="file" accept="image/*" data-up-img="${i}" hidden></label></div>
+      <textarea rows="2" data-f="info" style="${_cIn}" placeholder="${_t('المعلومات والبيانات المتاحة (أرقام، قياسات، ملاحظات…)', 'Available data / information')}">${_cE(x.info)}</textarea>
+      <textarea rows="2" data-f="q" style="${_cIn}" placeholder="${_t('السؤال / المشكلة المطلوب اتخاذ قرار بشأنها', 'The decision question')}">${_cE(x.q)}</textarea>
+      <b class="cmp-muted">${_t('القرارات المحتملة (✔ = الأنسب علميًا · % = درجة جزئية للقرار المقبول · النتيجة = ما يترتب على القرار)', 'Options (✔ = best · % = partial credit · outcome = consequence text)')}</b>
+      ${x.opts.map((o, j) => `<div style="display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap;margin:6px 0" data-o="${j}"><input type="radio" name="dcc${i}" data-correct="${j}" ${x.correct === j ? 'checked' : ''} title="${_t('الأنسب', 'Best')}" style="margin-top:12px"><input data-ot="${j}" style="${_cIn}margin:0;flex:2;min-width:160px" placeholder="${'ABCDEF'[j]}. ${_t('نص القرار', 'Option text')}" value="${_cE(o.t)}"><input type="number" min="0" max="100" data-op="${j}" style="${_cIn}margin:0;width:70px" placeholder="%" value="${o.partial || ''}" title="${_t('درجة جزئية %', 'Partial %')}"><input data-of="${j}" style="${_cIn}margin:0;flex:2;min-width:160px" placeholder="${_t('نتيجة القرار (اختياري)', 'Outcome (optional)')}" value="${_cE(o.fb)}"><button type="button" class="cmp-btn danger" data-delo="${j}" style="padding:6px 9px">✕</button></div>`).join('')}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button type="button" class="cmp-btn alt" data-addo="${i}">+ ${_t('قرار', 'Option')}</button><button type="button" class="cmp-btn alt" data-nokey="${i}">${_t('من غير إجابة محددة (أقيّمها بنفسي)', 'No key (I will grade)')}</button></div>
+      <div class="cpGrid"><div><label>${_t('نقاط صحة القرار', 'Decision pts')}</label><input type="number" min="0" data-p="decision" value="${x.pts.decision}" style="${_cIn}"></div><div><label>${_t('نقاط السرعة (للقرار الصح فقط)', 'Speed pts (correct only)')}</label><input type="number" min="0" data-p="speed" value="${x.pts.speed}" style="${_cIn}"></div><div><label>${_t('نقاط التفسير (يدوي)', 'Explanation pts (manual)')}</label><input type="number" min="0" data-p="explain" value="${x.pts.explain}" style="${_cIn}"></div><div><label>${_t('نقاط التعامل مع المعلومات', 'Info-handling pts')}</label><input type="number" min="0" data-p="info" value="${x.pts.info}" style="${_cIn}"></div></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" data-f="allowExplain" ${x.allowExplain ? 'checked' : ''}> ${_t('اطلب تفسير مكتوب من الطالب في الجولة دي', 'Ask the student for a written justification')}</label></details>`).join('') + `<button type="button" id="dcAdd" class="cmp-btn alt">+ ${_t('إضافة جولة', 'Add round')}</button>`;
+    host.querySelectorAll('details[data-r]').forEach(box => { const i = +box.dataset.r, x = R[i];
+      box.addEventListener('toggle', () => { box.open ? open.add(i) : open.delete(i); });
+      box.querySelectorAll('[data-f]').forEach(el => { const f = el.dataset.f; const upd = () => { x[f] = el.type === 'checkbox' ? el.checked : el.value; }; el.oninput = upd; el.onchange = upd; });
+      box.querySelectorAll('[data-p]').forEach(el => el.oninput = () => { x.pts[el.dataset.p] = Math.max(0, +el.value || 0); });
+      box.querySelectorAll('[data-ot]').forEach(el => el.oninput = () => { x.opts[+el.dataset.ot].t = el.value; });
+      box.querySelectorAll('[data-op]').forEach(el => el.oninput = () => { x.opts[+el.dataset.op].partial = Math.max(0, Math.min(100, +el.value || 0)); });
+      box.querySelectorAll('[data-of]').forEach(el => el.oninput = () => { x.opts[+el.dataset.of].fb = el.value; });
+      box.querySelectorAll('[data-correct]').forEach(el => el.onchange = () => { x.correct = +el.dataset.correct; });
+      box.querySelectorAll('[data-delo]').forEach(el => el.onclick = () => { const j = +el.dataset.delo; if (x.opts.length <= 2) return; x.opts.splice(j, 1); if (x.correct === j) x.correct = null; else if (x.correct > j) x.correct--; open.add(i); draw(); });
+      box.querySelector('[data-addo]').onclick = () => { if (x.opts.length < 6) { x.opts.push({ t: '', partial: 0, fb: '' }); open.add(i); draw(); } };
+      box.querySelector('[data-nokey]').onclick = () => { x.correct = null; open.add(i); draw(); };
+      box.querySelector('[data-up-img]').onchange = async ev => { const file = ev.target.files[0]; if (!file) return; try { const ext = (file.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg'), path = auth.currentUser.uid + '/decide/' + Date.now() + '-' + _randHex(6) + '.' + ext; x.imageUrl = await window._uploadToStorage(path, file); _cT(_t('تم رفع الصورة ✅', 'Image uploaded ✅')); open.add(i); draw(); } catch (e) { console.error(e); _cT(_t('فشل رفع الصورة', 'Upload failed')); } };
+      box.querySelector('[data-del]').onclick = () => { if (R.length > 1 && confirm(_t('حذف الجولة؟', 'Delete this round?'))) { R.splice(i, 1); draw(); } };
+      box.querySelector('[data-dup]').onclick = () => { R.splice(i + 1, 0, JSON.parse(JSON.stringify(x))); open.add(i + 1); draw(); };
+      box.querySelector('[data-up]').onclick = () => { if (i > 0) { [R[i - 1], R[i]] = [R[i], R[i - 1]]; draw(); } };
+      box.querySelector('[data-dn]').onclick = () => { if (i < R.length - 1) { [R[i + 1], R[i]] = [R[i], R[i + 1]]; draw(); } }; });
+    host.querySelector('#dcAdd').onclick = () => { R.push(_dcBlank()); open.add(R.length - 1); draw(); };
+  };
+  draw();
+  return { collect() {
+    const rounds = [], keys = []; let max = 0;
+    for (let i = 0; i < R.length; i++) { const x = R[i], at = _t(`الجولة ${i + 1}: `, `Round ${i + 1}: `);
+      if (!x.title.trim() || !x.q.trim()) return { err: at + _t('اكتب عنوان السيناريو والسؤال', 'enter the title and question') };
+      const idx = x.opts.map((o, j) => [o, j]).filter(a => a[0].t.trim()); if (idx.length < 2) return { err: at + _t('محتاج قرارين على الأقل', 'needs at least 2 options') };
+      const pts = { decision: +x.pts.decision || 0, speed: +x.pts.speed || 0, explain: +x.pts.explain || 0, info: +x.pts.info || 0 }; max += pts.decision + pts.speed + pts.explain + pts.info;
+      const kk = x.correct == null ? -1 : idx.findIndex(a => a[1] === x.correct), partial = {}, fb = [];
+      idx.forEach((a, n) => { if (a[0].partial > 0 && n !== kk) partial[n] = a[0].partial / 100; fb.push((a[0].fb || '').trim()); });
+      const t = parseInt(x.time, 10);
+      rounds.push({ title: x.title.trim(), category: x.category, difficulty: x.difficulty, desc: x.desc.trim(), imageUrl: x.imageUrl.trim(), info: x.info.trim(), q: x.q.trim(), options: idx.map(a => a[0].t.trim()), allowExplain: !!x.allowExplain || pts.explain > 0, pts, ...(t >= 10 ? { time: t } : {}) });
+      keys.push({ correct: kk < 0 ? null : kk, partial, feedback: fb }); }
+    return { rounds, keys, max }; } };
+}
+const _dcMeta = (r, g) => ({ roundsCount: r.rounds.length, maxPoints: r.max, tagline: g.tagline, secondsPerRound: g.secs, feedbackMode: g.instant ? 'instant' : 'after', prizes: g.prizes, prizeCoins: g.prizes[0] || 0 });
+
+async function _dcDetails(c, area) {
+  const { db, doc, getDoc, getDocs, collection, query, where, serverTimestamp, updateDoc: _sbUpdateDoc } = _cX();
+  const box = document.getElementById('cpEntries'); if (!box || !c) return;
+  const loc = v => (v && typeof _isoToCairoLocal === 'function' ? _isoToCairoLocal(v) : ''), iso = v => (v ? (typeof _cairoLocalToIso === 'function' ? _cairoLocalToIso(v) : new Date(v).toISOString()) : '');
+  let nr = 0, rounds = [], keys = []; try { nr = (await getDocs(query(collection(db, 'competition_decide_runs'), where('compId', '==', c.id)))).docs.length; const d = await getDoc(doc(db, 'competition_decide', c.id)); if (d.exists()) { rounds = d.data().rounds || []; keys = d.data().keys || []; } } catch (e) {}
+  const locked = nr > 0 || !!c.winners?.length, pz = c.prizes || [c.prizeCoins || 0, 0, 0];
+  box.innerHTML = `<div class="cpPanel"><h3>⚡ ${_cE(c.title)}</h3><div class="cpChips"><span>👥 ${nr} ${_t('مشارك', 'participants')}</span><span>🎯 ${rounds.length} ${_t('جولة', 'rounds')}</span><span>⭐ ${c.maxPoints || 0} ${_t('نقطة', 'pts')}</span></div>
+    <input id="dcT" style="${_cIn}" value="${_cE(c.title)}"><input id="dcTag" style="${_cIn}" value="${_cE(c.tagline || 'Think Fast. Decide Smart.')}" placeholder="Tagline"><textarea id="dcD" rows="2" style="${_cIn}" placeholder="${_t('الوصف', 'Description')}">${_cE(c.desc)}</textarea><textarea id="dcR" rows="2" style="${_cIn}" placeholder="${_t('الشروط', 'Rules')}">${_cE(c.rules)}</textarea>
+    <div class="cpGrid"><div><label>${_t('بداية المسابقة (القاهرة)', 'Starts (Cairo)')}</label><input id="dcS" type="datetime-local" value="${_cE(loc(c.voteStart))}" style="${_cIn}"></div><div><label>${_t('نهاية المسابقة (القاهرة)', 'Ends (Cairo)')}</label><input id="dcE" type="datetime-local" value="${_cE(loc(c.regEnd))}" style="${_cIn}"></div><div><label>${_t('ثواني كل جولة (افتراضي)', 'Default seconds / round')}</label><input id="dcSec" type="number" min="10" max="600" value="${c.secondsPerRound || 60}" ${locked ? 'disabled' : ''} style="${_cIn}"></div></div>
+    <div class="cpGrid"><div><label>🥇 ${_t('عملات المركز الأول', '1st coins')}</label><input id="dcP1" type="number" min="0" value="${pz[0] || 0}" ${c.winners?.length ? 'disabled' : ''} style="${_cIn}"></div><div><label>🥈 ${_t('الثاني', '2nd')}</label><input id="dcP2" type="number" min="0" value="${pz[1] || 0}" ${c.winners?.length ? 'disabled' : ''} style="${_cIn}"></div><div><label>🥉 ${_t('الثالث', '3rd')}</label><input id="dcP3" type="number" min="0" value="${pz[2] || 0}" ${c.winners?.length ? 'disabled' : ''} style="${_cIn}"></div></div>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px"><input type="checkbox" id="dcInst" ${c.feedbackMode === 'instant' ? 'checked' : ''} ${locked ? 'disabled' : ''}> 🧭 ${_t('إظهار نتيجة القرار للطالب فورًا بعد كل جولة (غير مفضّل في المنافسة الرسمية)', 'Show decision outcome right after each round (not recommended for official runs)')}</label>
+    ${locked ? `<div class="cmp-muted" style="color:#b45309;margin-bottom:8px">⚠️ ${_t('فيه مشاركين أو فائزين معلنين — الجولات مقفولة عشان العدالة بين المتسابقين.', 'Participants exist or winners announced — rounds are locked for fairness.')}</div>` : `<b>🎯 ${_t('الجولات', 'Rounds')}</b>`}
+    <div id="dcQ"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button id="dcGo" class="cmp-btn"><i class="fa-solid fa-floppy-disk"></i> ${_t('حفظ', 'Save')}</button><button id="dcX" class="cmp-btn alt">${_t('إغلاق', 'Close')}</button></div></div>`;
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const qh = document.getElementById('dcQ'); let B = null;
+  if (!locked) B = _dcBuilder(qh, rounds, keys); else qh.innerHTML = rounds.map((r, i) => `<div class="cmp-muted" style="margin:4px 0">${i + 1}. <b>${_cE(r.title)}</b> — ${_cE(r.q)}</div>`).join('');
+  document.getElementById('dcX').onclick = () => { box.innerHTML = ''; };
+  document.getElementById('dcGo').onclick = async () => {
+    const g = i => document.getElementById(i).value, t = g('dcT').trim(); if (!t || !g('dcS') || !g('dcE')) return _cT(_t('الاسم والتواريخ مطلوبة', 'Name and dates are required'));
+    const st = iso(g('dcS')), en = iso(g('dcE')); if (st >= en) return _cT(_t('البداية لازم تسبق النهاية', 'Start must be before end'));
+    const upd = { title: t, tagline: g('dcTag').trim(), desc: g('dcD').trim(), rules: g('dcR').trim(), voteStart: st, regEnd: en, voteEnd: en };
+    if (!c.winners?.length) { upd.prizes = [+g('dcP1') || 0, +g('dcP2') || 0, +g('dcP3') || 0]; upd.prizeCoins = upd.prizes[0]; }
+    let r = null; if (B) { r = B.collect(); if (r.err) return _cT(r.err); Object.assign(upd, { roundsCount: r.rounds.length, maxPoints: r.max, secondsPerRound: Math.max(10, +g('dcSec') || 60), feedbackMode: document.getElementById('dcInst').checked ? 'instant' : 'after' }); }
+    try { await _sbUpdateDoc(doc(db, 'competitions', c.id), upd); if (r) await _cSD(doc(db, 'competition_decide', c.id), { rounds: r.rounds, keys: r.keys, updatedAt: serverTimestamp() }); _cT(_t('تم الحفظ ✅', 'Saved ✅')); renderAdminCompetitions(area); }
+    catch (e) { console.error(e); _cT(_t('فشل الحفظ', 'Save failed')); } };
+}
+
+async function _dcRuns(c) {
+  const { db, doc, getDoc, getDocs, collection, query, where, serverTimestamp, increment, updateDoc: _sbUpdateDoc } = _cX();
+  const box = document.getElementById('cpEntries'); if (!box || !c) return;
+  box.innerHTML = '<p class="cmp-muted">…</p>'; box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  let rounds = [], keys = [], runs = [];
+  try { const d = await getDoc(doc(db, 'competition_decide', c.id)); if (d.exists()) { rounds = d.data().rounds || []; keys = d.data().keys || []; }
+    runs = (await getDocs(query(collection(db, 'competition_decide_runs'), where('compId', '==', c.id)))).docs.map(x => ({ id: x.id, ...x.data() })); }
+  catch (e) { console.error(e); box.innerHTML = '<p class="cmp-muted">' + _t('تعذّر التحميل — شغّل competition-decide.sql', 'Load failed — run competition-decide.sql') + '</p>'; return; }
+  const max = rounds.reduce((a, r) => a + Object.values(r.pts || {}).reduce((x, y) => x + (+y || 0), 0), 0), locked = !!c.winners?.length;
+  const M = {}; runs.forEach(r => { M[r.id] = JSON.parse(JSON.stringify(r.manual || {})); });
+  const dirty = new Set();
+  const stOf = (r, i) => (r.state || [])[i] || {};
+  const need = (r, i, kind) => { const s = stOf(r, i), p = rounds[i]?.pts || {}; if (s.status !== 'answered') return false; return kind === 'decision' ? (s.manualDecision && (+p.decision || 0) > 0) : (+p.explain || 0) > 0; };
+  const val = (r, i, kind) => { const m = (M[r.id][i] || {})[kind]; return m == null ? null : +m; };
+  const calc = r => { let tot = 0, expl = 0, pend = false, ms = 0, ok = 0, ans = 0;
+    rounds.forEach((rd, i) => { const s = stOf(r, i), p = rd.pts || {}, t = (rd.time || c.secondsPerRound || 60) * 1000;
+      if (s.status === 'answered') { ans++; ms += s.timeMs || 0; if (s.full) ok++; const a = s.auto || {}; tot += (+a.speed || 0) + (+a.info || 0); if (!s.manualDecision) tot += +a.decision || 0; } else ms += t;
+      if (need(r, i, 'decision')) { const v = val(r, i, 'decision'); if (v == null) pend = true; else tot += v; }
+      if (need(r, i, 'explain')) { const v = val(r, i, 'explain'); if (v == null) pend = true; else { tot += v; expl += v; } } });
+    return { tot: Math.round(tot * 100) / 100, expl, pend, ms, ok, ans, avg: ans ? Math.round(ms / ans) : 0 }; };
+  const rank = () => runs.map(r => ({ r, k: calc(r) })).sort((a, b) => b.k.tot - a.k.tot || b.k.expl - a.k.expl || a.k.ms - b.k.ms);
+  const draw = () => { const rk = rank(), nP = rk.filter(x => x.k.pend).length;
+    box.innerHTML = `<div class="cpPanel"><h3>⚡ ${_cE(c.title)} — ${_t('المتسابقين والتقييم', 'Participants & grading')}</h3>
+      <div class="cpChips"><span>👥 ${runs.length}</span><span>⭐ ${_t('الدرجة الكاملة: ', 'Max: ')}${max}</span><span>${nP ? '✋ ' + nP + ' ' + _t('محتاج تقييم', 'need grading') : '✅ ' + _t('الكل متقيّم', 'All graded')}</span>${locked ? `<span class="cpPill">🏆 ${_t('أُعلن الفائزون', 'Winners announced')}</span>` : ''}</div>
+      <div class="cmp-muted" style="margin-bottom:10px">${_t('القرارات اللي ليها إجابة بتتحسب تلقائي (صحة + سرعة للقرار الصح + معلومات). التفسيرات المكتوبة والقرارات من غير إجابة محددة بتقيّمها انت: اكتب الدرجة أو دوس ⭐ للدرجة الكاملة. الترتيب: النقاط ← تقييم التفسير ← أقل زمن.', 'Keyed decisions are scored automatically (correctness + speed when correct + info). Written explanations and open decisions are graded by you: type a score or press ⭐ for full marks. Ranking: points → explanation score → lowest time.')}</div>
+      ${rk.length ? rk.map(({ r, k }, n) => `<details class="cpRow" style="display:block;margin-bottom:8px" ${k.pend ? 'open' : ''}><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;justify-content:space-between"><b>#${n + 1} ${_cE(r.authorName || r.uid)}</b><span><span class="cpPill ${k.pend ? 'end' : ''}">${k.pend ? _t('ناقص تقييم', 'to grade') : _t('متقيّم', 'graded')}</span><b>${k.tot} / ${max}</b> <span class="cmp-muted">✔${k.ok} · ⏱${(k.ms / 1000).toFixed(0)}s</span></span></summary>
+        ${rounds.map((rd, i) => { const s = stOf(r, i), p = rd.pts || {}, key = keys[i] || {};
+          const chosen = s.status === 'answered' ? `${'ABCDEF'[s.choice]}. ${_cE(rd.options[s.choice] ?? '')}` : s.status === 'timeout' ? '⏰ TIME OUT' : '—';
+          const inp = (kind, mx) => `<span style="display:inline-flex;gap:6px;align-items:center;margin-inline-end:10px"><span class="cmp-muted">${kind === 'decision' ? _t('القرار', 'Decision') : _t('التفسير', 'Explanation')}</span><input type="number" min="0" max="${mx}" step="0.5" data-s="${r.id}|${i}|${kind}" value="${val(r, i, kind) ?? ''}" placeholder="—/${mx}" style="width:84px;${_cIn}margin:0" ${locked ? 'disabled' : ''}><button class="cmp-btn" data-f="${r.id}|${i}|${kind}|${mx}" ${locked ? 'disabled' : ''}>⭐</button><button class="cmp-btn alt" data-z="${r.id}|${i}|${kind}" ${locked ? 'disabled' : ''}>✖</button></span>`;
+          return `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border)"><b>${i + 1}. ${_cE(rd.title)}</b> <span class="cmp-muted">${_cE(rd.q)}</span>
+            <div style="margin:4px 0;padding:6px 10px;background:var(--bg2,var(--bg3));border-radius:8px">${chosen} ${s.status === 'answered' ? `<span class="cmp-muted">· ⏱ ${(s.timeMs / 1000).toFixed(1)}s</span>` : ''}</div>
+            ${key.correct != null ? `<div class="cmp-muted">✔ ${_t('الأنسب: ', 'Best: ')}${'ABCDEF'[key.correct]}. ${_cE(rd.options[key.correct] ?? '')}${s.status === 'answered' ? ` · ${s.full ? '✅' : '❌'} · ${_t('تلقائي: ', 'auto: ')}${_cE((s.auto?.decision ?? 0) + (s.auto?.speed ?? 0) + (s.auto?.info ?? 0))}` : ''}</div>` : `<div class="cmp-muted">${_t('بدون إجابة محددة', 'No key')}</div>`}
+            ${s.explain ? `<div style="margin:6px 0;padding:6px 10px;border-inline-start:3px solid #f0c040;background:rgba(240,192,64,.1);border-radius:6px;white-space:pre-wrap">✍️ ${_cE(s.explain)}</div>` : ''}
+            ${need(r, i, 'decision') ? inp('decision', +p.decision) : ''}${need(r, i, 'explain') ? inp('explain', +p.explain) : ''}</div>`; }).join('')}</details>`).join('') : '<p class="cmp-muted">' + _t('لا يوجد متسابقين بعد.', 'No participants yet.') + '</p>'}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button id="dcSave" class="cmp-btn"><i class="fa-solid fa-floppy-disk"></i> ${_t('حفظ الدرجات', 'Save scores')}</button>${locked ? '' : `<button id="dcWin" class="cmp-btn show">🏆 ${_t('اعتماد النتائج وإعلان الفائزين', 'Approve results & announce winners')}</button>`}</div></div>`;
+    const set = (id, i, kind, v) => { (M[id][i] = M[id][i] || {})[kind] = v; dirty.add(id); };
+    box.querySelectorAll('[data-s]').forEach(el => el.onchange = () => { const [id, i, kind] = el.dataset.s.split('|'); const mx = +el.max; set(id, +i, kind, el.value === '' ? null : Math.max(0, Math.min(mx, +el.value || 0))); draw(); });
+    box.querySelectorAll('[data-f]').forEach(el => el.onclick = () => { const [id, i, kind, mx] = el.dataset.f.split('|'); set(id, +i, kind, +mx); draw(); });
+    box.querySelectorAll('[data-z]').forEach(el => el.onclick = () => { const [id, i, kind] = el.dataset.z.split('|'); set(id, +i, kind, 0); draw(); });
+    document.getElementById('dcSave').onclick = () => save();
+    const w = document.getElementById('dcWin'); if (w) w.onclick = async () => { if (await save(true)) pickWinners(); };
+  };
+  const save = async quiet => { try { for (const r of runs) { const k = calc(r); if (!dirty.has(r.id) && r.total != null && Number(r.total) === k.tot && !!r.graded === !k.pend) continue;
+      await _sbUpdateDoc(doc(db, 'competition_decide_runs', r.id), { manual: M[r.id], total: k.tot, graded: !k.pend, updatedAt: serverTimestamp() }); r.manual = M[r.id]; r.total = k.tot; r.graded = !k.pend; }
+      dirty.clear(); if (quiet !== true) _cT(_t('تم حفظ الدرجات ✅', 'Scores saved ✅')); return true; } catch (e) { console.error(e); _cT(_t('فشل الحفظ', 'Save failed')); return false; } };
+  const pickWinners = () => {
+    const rk = rank(), nP = rk.filter(x => x.k.pend).length, pz = c.prizes || [c.prizeCoins || 0, 0, 0], medals = ['🥇', '🥈', '🥉', '🏅', '🏅', '🏅', '🏅', '🏅', '🏅', '🏅'], cust = {};
+    const coinsOf = i => cust[i] != null ? cust[i] : (+pz[i] || 0), labs = Array.from({ length: 10 }, (_, i) => [_t('المركز الأول', '1st place'), _t('المركز الثاني', '2nd place'), _t('المركز الثالث', '3rd place')][i] || _t('المركز ', 'Place ') + (i + 1));
+    let N = 3; const pick = Array.from({ length: 10 }, (_, i) => rk[i] ? rk[i].r.id : '');
+    const dp = () => { box.innerHTML = `<div class="cpPanel"><h3>🏆 ${_t('اعتماد النتائج: ', 'Approve results: ')}${_cE(c.title)}</h3>
+      ${nP ? `<p class="cmp-muted" style="color:#b45309">⚠️ ${nP} ${_t('متسابق لسه فيه تقييمات ناقصة (بتتحسب صفر).', 'participants still have missing grades (counted as 0).')}</p>` : ''}
+      <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px"><tbody>${rk.slice(0, 15).map(({ r, k }, i) => `<tr style="border-top:1px solid var(--border)"><td style="padding:6px">${i + 1}</td><td style="padding:6px">${_cE(r.authorName)}</td><td style="padding:6px;text-align:center"><b>${k.tot}</b> / ${max}</td><td style="padding:6px" class="cmp-muted">✔${k.ok} · ⏱${(k.ms / 1000).toFixed(0)}s</td></tr>`).join('')}</tbody></table>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><b>${_t('عدد المراكز:', 'Places:')}</b><select id="wnN" style="${_cIn}margin:0;width:90px">${[3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option ${n === N ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      ${Array.from({ length: N }, (_, i) => i).map(i => `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b style="min-width:120px">${medals[i]} ${labs[i]}</b><select data-w="${i}" style="${_cIn}margin:0;flex:1;min-width:220px"><option value="">— ${i === 0 ? _t('اختر', 'Choose') : _t('بدون', 'None')} —</option>${rk.map(({ r, k }, n) => `<option value="${r.id}" ${pick[i] === r.id ? 'selected' : ''}>#${n + 1} ${_cE(r.authorName)} — ${k.tot}/${max}</option>`).join('')}</select><span class="cmp-muted">🪙</span><input type="number" min="0" data-co="${i}" value="${coinsOf(i)}" style="${_cIn}margin:0;width:90px"></div>`).join('')}
+      <p class="cmp-muted" style="color:#b45309;margin:10px 0">⚠️ ${_t('الإعلان نهائي: بيتمنح العملات، وبتتنشر الإجابات الصح ولوحة الترتيب للطلبة، وبتتقفل المسابقة.', 'Final: coins are awarded, correct answers and the leaderboard are published, and the competition closes.')}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="wnGo" class="cmp-btn"><i class="fa-solid fa-trophy"></i> ${_t('تأكيد وإعلان', 'Confirm & announce')}</button><button id="wnX" class="cmp-btn alt">${_t('رجوع', 'Back')}</button></div></div>`;
+      box.querySelectorAll('[data-w]').forEach(s => s.onchange = () => { pick[+s.dataset.w] = s.value; });
+      box.querySelectorAll('[data-co]').forEach(s => s.onchange = () => { cust[+s.dataset.co] = Math.max(0, Math.round(+s.value || 0)); });
+      document.getElementById('wnN').onchange = e => { N = +e.target.value; dp(); };
+      document.getElementById('wnX').onclick = () => _dcRuns(c);
+      document.getElementById('wnGo').onclick = async ev => {
+        if (!pick[0]) return _cT(_t('اختر الفائز بالمركز الأول', 'Choose the 1st place winner'));
+        const pk = pick.slice(0, N), gap = pk.findIndex((v, i) => !v && pk.slice(i).some(Boolean)); if (gap >= 0) return _cT(_t('في مركز فاضي قبل مراكز مختارة', 'Empty place before filled ones'));
+        const ch = pk.filter(Boolean); if (new Set(ch).size !== ch.length) return _cT(_t('نفس المشارك في أكثر من مركز', 'Same participant in more than one place'));
+        if (!confirm(_t('تأكيد اعتماد النتائج وإعلان الفائزين؟ لا يمكن التراجع.', 'Approve results and announce winners? This cannot be undone.'))) return;
+        const sel = ch.map(id => rk.find(x => x.r.id === id)); ev.target.disabled = true;
+        try { for (let i = 0; i < sel.length; i++) { const co = coinsOf(i); if (co > 0) await _sbUpdateDoc(doc(db, 'users', sel[i].r.uid), { coins: increment(co), coinsEarnedTotal: increment(co) }); }
+          const top = rk.slice(0, 20), imgs = await Promise.all(top.map(x => getDoc(doc(db, 'users', x.r.uid)).then(s => (s.exists() && s.data().profileImg) || '').catch(() => '')));
+          const leaderboard = top.map((x, i) => ({ rank: i + 1, uid: x.r.uid, name: x.r.authorName || '', img: /^https?:/.test(imgs[i]) ? imgs[i] : '', score: x.k.tot, correct: x.k.ok, avgMs: x.k.avg }));
+          const reveal = rounds.map((rd, i) => ({ title: rd.title, q: rd.q, options: rd.options, correct: (keys[i] || {}).correct ?? null, feedback: (keys[i] || {}).feedback || [], note: '' }));
+          await _sbUpdateDoc(doc(db, 'competitions', c.id), { winners: sel.map((x, i) => ({ place: i + 1, entryId: '', uid: x.r.uid, name: x.r.authorName || '', title: '', score: x.k.tot, max, coins: coinsOf(i) })), leaderboard, reveal, status: 'closed' });
+          _cT(_t('تم اعتماد النتائج وإعلان الفائزين 🏆', 'Results approved and winners announced 🏆')); renderAdminCompetitions();
+        } catch (er) { console.error(er); _cT(_t('حصل خطأ أثناء الإعلان — راجع قبل المحاولة تاني', 'Error while announcing — check before retrying')); ev.target.disabled = false; } }; };
+    dp(); };
+  draw();
+}
+
 window.renderAdminCompetitions = renderAdminCompetitions;
 
 /* ═══ إعدادات الحملة الموسمية + بلاغات المشاركات (additive) ═══ */
