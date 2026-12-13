@@ -5465,6 +5465,7 @@ const phase = c => { const n = Date.now(); if (c.winners && c.winners.length) re
   if (c.status === 'draft') return ['draft', T('قريبًا', 'Upcoming'), 0];
   if (frozen()) return ['done', T('اكتملت المسابقة', 'Completed'), 0];
   if (seasonState() === 'upcoming') return ['soon', T('تبدأ قريبًا', 'Starts soon'), ms(SEASON.startAt)];
+  if (c.type === 'decide') return n < ms(c.voteStart) ? ['soon', T('تبدأ قريبًا', 'Starts soon'), ms(c.voteStart)] : n < ms(c.regEnd) ? ['reg', T('المسابقة مفتوحة', 'Live now'), ms(c.regEnd)] : ['judging', T('جاري التقييم وإعلان النتائج', 'Judging — results soon'), 0];
   if (c.type === 'quiz') return n < ms(c.regEnd) ? ['reg', T('المشاركة مفتوحة', 'Open for answers'), ms(c.regEnd)] : ['judging', T('جاري التصحيح وإعلان النتائج', 'Grading — results soon'), 0];
   if (n < ms(c.regEnd)) return ['reg', T('التسجيل مفتوح', 'Registration open'), ms(c.regEnd)];
   if (n >= ms(c.voteStart) && n < ms(c.voteEnd)) return ['vote', T('التصويت متاح', 'Voting open'), ms(c.voteEnd)];
@@ -5519,7 +5520,7 @@ async function guestRender() {
 }
 window._cmpGuestStart = async function (id) {
   if (window.__cmpGuestOn) return; window.__cmpGuestOn = true; GUEST = true; window.__cmpGuestWanted = id;
-  if (!document.getElementById('cmpCss')) { const s = document.createElement('style'); s.id = 'cmpCss'; s.textContent = css + podCss; document.head.appendChild(s); }
+  if (!document.getElementById('cmpCss')) { const s = document.createElement('style'); s.id = 'cmpCss'; s.textContent = css + podCss + decCss; document.head.appendChild(s); }
   if (!document.getElementById('cmpGuestCss')) { const s = document.createElement('style'); s.id = 'cmpGuestCss'; s.textContent = gCss; document.head.appendChild(s); }
   S = { tab: 'maps', comp: null, entry: null };
   ['authBox', 'mainApp'].forEach(i => { const el = document.getElementById(i); if (el) el.style.display = 'none'; });
@@ -5544,8 +5545,8 @@ window._cmpGuestStart = async function (id) {
 window.renderCompetitions = async function (area) {
   if (GUEST) return guestRender();
   area = area || document.getElementById('contentArea');
-  if (!document.getElementById('cmpCss')) { const s = document.createElement('style'); s.id = 'cmpCss'; s.textContent = css + podCss; document.head.appendChild(s); }
-  const tabs = [['all', '🏅 ' + T('كل المسابقات', 'All')], ['maps', '🗺️ ' + T('مسابقات الخرائط', 'Map Competitions')], ['quiz', '🧠 ' + T('مسابقات الأسئلة', 'Quiz Competitions')], ['mine', '👤 ' + T('مشاركاتي', 'My Participations')]];
+  if (!document.getElementById('cmpCss')) { const s = document.createElement('style'); s.id = 'cmpCss'; s.textContent = css + podCss + decCss; document.head.appendChild(s); }
+  const tabs = [['all', '🏅 ' + T('كل المسابقات', 'All')], ['maps', '🗺️ ' + T('مسابقات الخرائط', 'Map Competitions')], ['quiz', '🧠 ' + T('مسابقات الأسئلة', 'Quiz Competitions')], ['decide', '⚡ ' + T('تحدّي القرار', 'Decision Arena')], ['mine', '👤 ' + T('مشاركاتي', 'My Participations')]];
   area.innerHTML = `<div class="cmp"><button class="cmp-btn alt" id="cmpHome">← ${T('الصفحة الرئيسية', 'Home')}</button><h2 style="margin-top:12px">🏅 ${T('المسابقات', 'Competitions')}</h2><div class="cmp-tabs">${tabs.map(([k, l]) => `<button class="cmp-tab ${S.tab === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div><div id="cmpBody"><div class="spinner" style="margin:30px auto"></div></div></div>`;
   document.getElementById('cmpHome').onclick = () => fcGo('dashboard');
   area.querySelectorAll('.cmp-tab').forEach(b => b.onclick = () => { const k = b.dataset.k; if (k === 'go:offers') return fcGoOffers(); if (k.startsWith('go:')) return fcGo(k.slice(3)); S.tab = k; S.comp = null; S.entry = null; renderCompetitions(area); });
@@ -5556,12 +5557,12 @@ window.renderCompetitions = async function (area) {
         if (!cc || cc.status === 'hidden' || (en.status !== 'approved' && en.uid !== currentUid)) toast(T('هذه المشاركة غير متاحة', 'This entry is not available'), true); else { S.entry = en; S.comp = cc; } } } catch (er) { console.warn(er); } }
   if (S.pendingComp) { const pid = S.pendingComp; S.pendingComp = null; try { S.comp = (await loadComps()).find(x => x.id === pid) || null; } catch (er) { console.warn(er); } }
   const body = document.getElementById('cmpBody');
-  try { S.tab === 'mine' ? await mine(body) : S.entry ? await entryView(body) : S.comp ? (S.comp.type === 'quiz' ? await quizView(body) : await compView(body)) : await list(body); } catch (e) { console.warn('[competitions]', e); body.innerHTML = `<p class="cmp-muted">${T('تعذّر التحميل — تأكد من إعداد جداول المسابقات في Supabase.', 'Could not load — make sure the competition tables exist in Supabase.')}</p>`; }
+  try { S.tab === 'mine' ? await mine(body) : S.entry ? await entryView(body) : S.comp ? (S.comp.type === 'quiz' ? await quizView(body) : S.comp.type === 'decide' ? await decideView(body) : await compView(body)) : await list(body); } catch (e) { console.warn('[competitions]', e); body.innerHTML = `<p class="cmp-muted">${T('تعذّر التحميل — تأكد من إعداد جداول المسابقات في Supabase.', 'Could not load — make sure the competition tables exist in Supabase.')}</p>`; }
 };
 async function list(body) {
-  const cs = (await loadComps()).filter(c => S.tab === 'quiz' ? c.type === 'quiz' : S.tab === 'maps' ? c.type !== 'quiz' : true), st = seasonState();
+  const cs = (await loadComps()).filter(c => S.tab === 'quiz' ? c.type === 'quiz' : S.tab === 'decide' ? c.type === 'decide' : S.tab === 'maps' ? (c.type !== 'quiz' && c.type !== 'decide') : true), st = seasonState();
   const banner = SEASON && SEASON.name ? `<div class="cmp-card" style="margin-bottom:12px"><b>${E(SEASON.name)}</b><span class="cmp-muted">${st === 'live' ? left(ms(SEASON.endAt)) : st === 'upcoming' ? left(ms(SEASON.startAt)) : st === 'final' ? T('الفترة الختامية — إعلان النتائج', 'Final period — results') : st === 'upcoming' ? T('تبدأ قريبًا', 'Starting soon') : T('انتهت الحملة — أرشيف', 'Campaign ended — archive')}</span></div>` : '';
-  body.innerHTML = banner + (cs.length ? `<div class="cmp-grid">${cs.map(c => { const [k, l, t] = phase(c); return `<div class="cmp-card"><span class="cmp-pill">${l}</span><h3>${c.type === 'quiz' ? '🧠' : '🗺️'} ${E(c.title)}</h3><p class="cmp-muted">${E((c.desc || '').slice(0, 140))}</p>${c.winners && c.winners.length ? `<span class="cmp-muted">🥇 ${E(c.winners[0].name)}</span>` : ''}<span class="cmp-muted">${left(t)}</span>${k === 'soon' ? (() => { const w = new Date(ms(SEASON.startAt)).toLocaleString(lang === 'EN' ? 'en-GB' : 'ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }); const tip = T('تفتح يوم ', 'Opens on ') + w + T(' (بتوقيت القاهرة)', ' (Cairo time)'); return `<span class="cmp-lockw" tabindex="0" title="${E(tip)}" data-tip="${E(tip)}"><button class="cmp-btn cmp-locked" disabled aria-disabled="true">🔒 ${T('مقفولة حتى ', 'Locked until ')}${E(w)}</button></span>`; })() : `<button class="cmp-btn" data-c="${c.id}">${T('فتح المسابقة', 'Open')}</button>`}</div>`; }).join('')}</div>` : `<p class="cmp-muted">${T('لا توجد مسابقات حاليًا — ستظهر هنا فور إنشاء المشرف لأول مسابقة.', 'No competitions yet.')}</p>`);
+  body.innerHTML = banner + (cs.length ? `<div class="cmp-grid">${cs.map(c => { const [k, l, t] = phase(c); return `<div class="cmp-card"><span class="cmp-pill">${l}</span><h3>${ico(c)} ${E(c.title)}</h3><p class="cmp-muted">${E((c.desc || '').slice(0, 140))}</p>${c.winners && c.winners.length ? `<span class="cmp-muted">🥇 ${E(c.winners[0].name)}</span>` : ''}<span class="cmp-muted">${left(t)}</span>${k === 'soon' ? (() => { const w = new Date(ms(SEASON.startAt)).toLocaleString(lang === 'EN' ? 'en-GB' : 'ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }); const tip = T('تفتح يوم ', 'Opens on ') + w + T(' (بتوقيت القاهرة)', ' (Cairo time)'); return `<span class="cmp-lockw" tabindex="0" title="${E(tip)}" data-tip="${E(tip)}"><button class="cmp-btn cmp-locked" disabled aria-disabled="true">🔒 ${T('مقفولة حتى ', 'Locked until ')}${E(w)}</button></span>`; })() : `<button class="cmp-btn" data-c="${c.id}">${T('فتح المسابقة', 'Open')}</button>`}</div>`; }).join('')}</div>` : `<p class="cmp-muted">${T('لا توجد مسابقات حاليًا — ستظهر هنا فور إنشاء المشرف لأول مسابقة.', 'No competitions yet.')}</p>`);
   body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { S.comp = cs.find(c => c.id === b.dataset.c); renderCompetitions(); });
   clearTimeout(window._cmpUnlockT); if (st === 'upcoming') { const d = ms(SEASON.startAt) - Date.now(); if (d > 0 && d < 2e9) window._cmpUnlockT = setTimeout(() => { if (window._currentPage === 'competitions' && !S.comp && !S.entry) renderCompetitions(); }, d + 500); }
 }
@@ -5571,14 +5572,143 @@ const score = (c, e, votes, maxV) => { const v = votes.filter(x => x.entryId ===
 const podium = (c, es) => { const all = c.winners || [], ws = all.slice(0, 3), rest = all.slice(3); if (!ws.length) return '';
   const dir = AR() ? 'rtl' : 'ltr', med = ['🥇', '🥈', '🥉'], lab = [T('المركز الأول', '1st place'), T('المركز الثاني', '2nd place'), T('المركز الثالث', '3rd place')];
   const card = (w, i) => { const en = (es || []).find(x => x.id === w.entryId), img = w.img || (en && en.imageUrl) || '', ini = E(String(w.name || '?').trim().charAt(0).toUpperCase());
-    const stat = c.type === 'quiz' ? (w.score != null ? `<span class="cmp-pst">⭐ ${E(w.score)}${w.max ? ' / ' + E(w.max) : ''} <small>${T('درجة', 'pts')}</small></span>` : '') : (w.votes != null ? `<span class="cmp-pst">🗳️ ${E(w.votes)} <small>${T('صوت', 'votes')}</small></span>` : '');
+    const qz = c.type === 'quiz' || c.type === 'decide', stat = qz ? (w.score != null ? `<span class="cmp-pst">⭐ ${E(w.score)}${w.max ? ' / ' + E(w.max) : ''} <small>${T('درجة', 'pts')}</small></span>` : '') : (w.votes != null ? `<span class="cmp-pst">🗳️ ${E(w.votes)} <small>${T('صوت', 'votes')}</small></span>` : '');
     return `<div class="cmp-pc p${i + 1}" style="direction:${dir}">${i === 0 ? '<div class="cmp-crown">👑</div>' : ''}
       <div class="cmp-pimg ${img ? '' : 'av'}" ${en ? `data-e="${E(en.id)}"` : ''}>${img ? `<img src="${E(img)}" loading="lazy" alt="">` : `<span>${ini}</span>`}<i class="cmp-pmed">${med[i]}</i></div>
-      <div class="cmp-plab">${lab[i]}</div><b class="cmp-pname">${E(w.name)}</b>${w.title && c.type !== 'quiz' ? `<span class="cmp-ptitle">${E(w.title)}</span>` : ''}
+      <div class="cmp-plab">${lab[i]}</div><b class="cmp-pname">${E(w.name)}</b>${w.title && !qz ? `<span class="cmp-ptitle">${E(w.title)}</span>` : ''}
       <div class="cmp-pmeta">${stat}${Number(w.coins) > 0 ? `<span class="cmp-pst coin">🪙 +${Number(w.coins)}</span>` : ''}</div><div class="cmp-ped"><span>${i + 1}</span></div></div>`; };
-  return `<section class="cmp-win"><div class="cmp-win-h"><span class="cmp-win-ic">🏆</span><div><h3>${T('منصة التتويج', 'Winners Podium')}</h3><small>${E(c.title)}</small></div></div><div class="cmp-pod">${ws.map(card).join('')}</div>${rest.length ? `<div class="cmp-rest">${rest.map((w, k) => `<div class="cmp-rr"><span class="cmp-rn">${k + 4}</span><b>${E(w.name)}</b><span class="cmp-rm">${c.type === 'quiz' ? (w.score != null ? '⭐ ' + E(w.score) + (w.max ? '/' + E(w.max) : '') : '') : (w.votes != null ? '🗳️ ' + E(w.votes) : '')}${Number(w.coins) > 0 ? ' · 🪙 +' + Number(w.coins) : ''}</span></div>`).join('')}</div>` : ''}</section>`; };
+  return `<section class="cmp-win"><div class="cmp-win-h"><span class="cmp-win-ic">🏆</span><div><h3>${T('منصة التتويج', 'Winners Podium')}</h3><small>${E(c.title)}</small></div></div><div class="cmp-pod">${ws.map(card).join('')}</div>${rest.length ? `<div class="cmp-rest">${rest.map((w, k) => `<div class="cmp-rr"><span class="cmp-rn">${k + 4}</span><b>${E(w.name)}</b><span class="cmp-rm">${(c.type === 'quiz' || c.type === 'decide') ? (w.score != null ? '⭐ ' + E(w.score) + (w.max ? '/' + E(w.max) : '') : '') : (w.votes != null ? '🗳️ ' + E(w.votes) : '')}${Number(w.coins) > 0 ? ' · 🪙 +' + Number(w.coins) : ''}</span></div>`).join('')}</div>` : ''}</section>`; };
 
 /* ═══ مسابقة الأسئلة: صفحة الطالب ═══ */
+/* ═══ 60 SECONDS TO DECIDE — تجربة المتسابق ═══ */
+const ico = c => c.type === 'quiz' ? '🧠' : c.type === 'decide' ? '⚡' : '🗺️';
+const decCss = `.dc-hero{position:relative;overflow:hidden;border-radius:26px;padding:34px 22px 26px;margin:0 0 16px;text-align:center;border:1px solid rgba(240,192,64,.4);background:radial-gradient(90% 120% at 50% -10%,rgba(240,192,64,.22),transparent 60%),linear-gradient(160deg,#04140d,#0a2a1c 60%,#06170f);color:#fff}
+.dc-hero:before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 70%,rgba(240,192,64,.18) 85%,transparent 100%);animation:dcSweep 7s linear infinite;pointer-events:none}
+.dc-hero:after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:34px 34px;mask-image:radial-gradient(70% 70% at 50% 40%,#000,transparent);pointer-events:none}
+.dc-hero>*{position:relative;z-index:1}.dc-kicker{display:inline-block;padding:4px 14px;border-radius:99px;border:1px solid rgba(240,192,64,.6);color:#f0c040;font-size:11px;font-weight:800;letter-spacing:2px}
+.dc-title{font-family:'Space Mono',monospace,sans-serif;font-weight:700;font-size:clamp(26px,7vw,50px);line-height:1.1;margin:14px 0 6px;letter-spacing:-1px;direction:ltr;text-shadow:0 0 30px rgba(240,192,64,.45)}.dc-title b{color:#f0c040}
+.dc-tag{font-size:clamp(14px,3.4vw,19px);color:#f0c040;font-weight:700;letter-spacing:1px;direction:ltr;margin-bottom:12px}.dc-desc{max-width:620px;margin:0 auto 18px;color:#cfe3d8;line-height:1.9;font-size:14px}
+.dc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:18px 0}.dc-st{padding:12px 8px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}.dc-st b{display:block;font-size:22px;color:#f0c040;font-family:'Space Mono',monospace,sans-serif}.dc-st span{font-size:11.5px;color:#a9c6b8}
+.dc-go{display:inline-flex;align-items:center;gap:10px;padding:15px 34px;border:0;border-radius:14px;cursor:pointer;font-weight:900;font-size:17px;letter-spacing:2px;font-family:'Space Mono',monospace,sans-serif;color:#1a1200;background:linear-gradient(135deg,#f7d56a,#c99a2e);box-shadow:0 0 0 0 rgba(240,192,64,.6),0 12px 30px -8px rgba(240,192,64,.7);animation:dcPulse 2s infinite}.dc-go:disabled{opacity:.5;animation:none;cursor:not-allowed}
+.dc-prizes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}.dc-prizes span{padding:5px 12px;border-radius:99px;background:rgba(240,192,64,.14);border:1px solid rgba(240,192,64,.4);font-size:12.5px;font-weight:800}
+.dc-sec{padding:16px;border-radius:18px;border:1px solid var(--border);background:var(--bg3);margin:12px 0;line-height:1.9}.dc-sec h4{margin:0 0 8px}.dc-sec li{margin:3px 0}
+.dc-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.dc-res div{padding:14px;border-radius:14px;background:var(--bg3);border:1px solid var(--border);text-align:center}.dc-res b{display:block;font-size:24px;color:#f0c040;font-family:'Space Mono',monospace,sans-serif}.dc-res span{font-size:12px;color:var(--muted)}
+.dc-lb{width:100%;border-collapse:collapse;font-size:13.5px}.dc-lb td{padding:8px 6px;border-top:1px solid var(--border)}.dc-av{width:32px;height:32px;border-radius:50%;object-fit:cover;background:linear-gradient(135deg,var(--g2),var(--g4));display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;vertical-align:middle;margin-inline-end:8px}
+.dc-ov{position:fixed;inset:0;z-index:99990;background:radial-gradient(100% 80% at 50% 0%,#0b3323,#03100a 70%);color:#fff;overflow-y:auto;display:flex;flex-direction:column}.dc-ov:before{content:"";position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:38px 38px;pointer-events:none}
+.dc-top{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.1);font-family:'Space Mono',monospace,sans-serif;font-size:12.5px}.dc-top button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:6px 11px;cursor:pointer}
+.dc-main{position:relative;z-index:2;flex:1;width:100%;max-width:820px;margin:0 auto;padding:18px 16px 40px}.dc-center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:60vh;gap:14px}
+.dc-intro-t{font-family:'Space Mono',monospace,sans-serif;font-size:clamp(28px,8vw,56px);font-weight:700;animation:dcIn .8s both}.dc-intro-t b{color:#f0c040}.dc-intro-s{font-size:clamp(14px,4vw,22px);letter-spacing:6px;color:#f0c040;animation:dcIn .8s .9s both;font-family:'Space Mono',monospace,sans-serif}
+.dc-card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:18px;margin:12px 0;backdrop-filter:blur(6px)}
+.dc-timer{display:flex;align-items:center;gap:14px;margin-bottom:6px}.dc-ring{position:relative;width:96px;height:96px;flex-shrink:0}.dc-ring svg{transform:rotate(-90deg)}.dc-ring circle{fill:none;stroke-width:8}.dc-ring .bg{stroke:rgba(255,255,255,.12)}.dc-ring .fg{stroke:#2ecc71;stroke-linecap:round;transition:stroke .3s}.dc-ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-family:'Space Mono',monospace,sans-serif}
+.dc-ring.warn .fg{stroke:#f0c040}.dc-ring.crit .fg{stroke:#ff4d4d}.dc-ring.crit{animation:dcShake .5s infinite}.dc-ring.crit b{color:#ff6b6b}
+.dc-meta{font-size:11.5px;letter-spacing:1.5px;color:#f0c040;font-family:'Space Mono',monospace,sans-serif}.dc-h{font-size:clamp(19px,4.6vw,26px);font-weight:800;margin:4px 0}.dc-sc{line-height:1.9;color:#dcebe3}
+.dc-img{width:100%;max-height:300px;object-fit:cover;border-radius:14px;margin:10px 0;border:1px solid rgba(255,255,255,.15)}.dc-info{padding:10px 14px;border-radius:12px;background:rgba(240,192,64,.1);border:1px dashed rgba(240,192,64,.5);white-space:pre-wrap;line-height:1.8;font-size:13.5px;margin:10px 0}
+.dc-q{font-weight:800;font-size:17px;margin:14px 0 8px;line-height:1.8}.dc-opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:start;padding:13px 14px;margin:8px 0;border-radius:14px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#fff;font:inherit;line-height:1.7;cursor:pointer;transition:.15s}
+.dc-opt:hover{border-color:#f0c040;transform:translateX(-2px)}.dc-opt i{font-style:normal;flex:0 0 30px;height:30px;border-radius:9px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-weight:900;font-family:'Space Mono',monospace,sans-serif}.dc-opt.on{border-color:#f0c040;background:rgba(240,192,64,.16);box-shadow:0 0 0 3px rgba(240,192,64,.18)}.dc-opt.on i{background:#f0c040;color:#1a1200}.dc-opt:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.dc-ta{width:100%;margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.25);color:#fff;font:inherit;resize:vertical}
+.dc-btn{padding:13px 26px;border:0;border-radius:13px;font-weight:900;font-size:15px;cursor:pointer;color:#1a1200;background:linear-gradient(135deg,#f7d56a,#c99a2e);font-family:inherit}.dc-btn.alt{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25)}.dc-btn:disabled{opacity:.45;cursor:not-allowed}
+.dc-lock{font-size:46px;animation:dcIn .4s both}.dc-keys{font-size:11px;color:#9fbfb0;margin-top:8px}
+@keyframes dcSweep{to{transform:rotate(360deg)}}@keyframes dcPulse{70%{box-shadow:0 0 0 16px rgba(240,192,64,0),0 12px 30px -8px rgba(240,192,64,.7)}100%{box-shadow:0 0 0 0 rgba(240,192,64,0),0 12px 30px -8px rgba(240,192,64,.7)}}@keyframes dcIn{from{opacity:0;transform:translateY(20px) scale(.96)}to{opacity:1;transform:none}}@keyframes dcShake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+@media(prefers-reduced-motion:reduce){.dc-hero:before,.dc-go,.dc-ring.crit{animation:none}}`;
+
+/* أصوات اختيارية بسيطة (WebAudio) */
+let dcMute = false; try { dcMute = localStorage.getItem('dcMute') === '1'; } catch (e) {}
+let _ac = null;
+const sfx = (f, d, tp) => { if (dcMute) return; try { _ac = _ac || new (window.AudioContext || window.webkitAudioContext)(); const o = _ac.createOscillator(), g = _ac.createGain(); o.type = tp || 'sine'; o.frequency.value = f; g.gain.value = .06; o.connect(g); g.connect(_ac.destination); o.start(); g.gain.exponentialRampToValueAtTime(.0001, _ac.currentTime + (d || .12)); o.stop(_ac.currentTime + (d || .12)); } catch (e) {} };
+const fmtMs = v => (Number(v || 0) / 1000).toFixed(1) + T(' ث', 's');
+
+const dcResultsHtml = (res, c) => !res ? '' : `<div class="dc-sec"><h4>🏁 RESULTS</h4><div class="dc-res">
+  <div><b>${E(res.autoTotal)}</b><span>${T('نقاط (تقييم تلقائي)', 'Auto-scored points')}</span></div><div><b>${res.correct}</b><span>${T('إجابات صحيحة', 'Correct')}</span></div><div><b>${res.wrong}</b><span>${T('غير صحيحة', 'Incorrect')}</span></div>
+  <div><b>${res.timeouts}</b><span>${T('انتهى وقتها', 'Timed out')}</span></div><div><b>${fmtMs(res.avgMs)}</b><span>${T('متوسط زمن القرار', 'Avg decision time')}</span></div></div>
+  <p class="cmp-muted" style="margin-top:12px">${res.graded && c.winners && c.winners.length ? '' : '⏳ ' + T('التقييم اليدوي (التفسيرات والقرارات المفتوحة) لسه بيتراجع من لجنة التحكيم، والترتيب النهائي بيتعلن بعد اعتماد النتائج.', 'Manual review (explanations / open decisions) is still in progress. Final ranking is published after the results are approved.')}</p></div>`;
+
+const dcLeaderboard = c => { const lb = c.leaderboard || []; if (!lb.length) return '';
+  return `<div class="dc-sec"><h4>📊 ${T('لوحة الترتيب النهائية', 'Final leaderboard')}</h4><div style="overflow-x:auto"><table class="dc-lb"><thead><tr class="cmp-muted"><td>#</td><td>${T('الطالب', 'Student')}</td><td>${T('النقاط', 'Points')}</td><td>✔</td><td>⏱</td></tr></thead><tbody>${lb.map(w => `<tr ${w.uid && w.uid === currentUid ? 'style="background:rgba(240,192,64,.12)"' : ''}><td>${w.rank}</td><td>${w.img ? `<img class="dc-av" src="${E(w.img)}" alt="">` : `<span class="dc-av">${E(String(w.name || '?').charAt(0).toUpperCase())}</span>`}${E(w.name)}</td><td><b>${E(w.score)}</b></td><td>${E(w.correct)}</td><td>${fmtMs(w.avgMs)}</td></tr>`).join('')}</tbody></table></div></div>`; };
+
+async function decideView(body) {
+  const c = S.comp, [k, l, t] = phase(c), uid = currentUid;
+  const info = await rpc(db, 'decide_info', { p_comp: c.id }).catch(() => null);
+  const res = uid && !GUEST ? await rpc(db, 'decide_my_result', { p_comp: c.id }).catch(() => null) : null;
+  const n = info ? info.rounds : (c.roundsCount || 0), secs = c.secondsPerRound || 60, prizes = (c.prizes && c.prizes.length ? c.prizes : [c.prizeCoins || 0]).filter(Number);
+  const done = res && res.finished, medals = ['🥇', '🥈', '🥉'];
+  let review = '';
+  if (c.winners && c.winners.length && uid && c.reveal && c.reveal.length) {
+    const run = await getDoc(doc(db, 'competition_decide_runs', c.id + '_' + uid)).then(d => d.exists() ? d.data() : null).catch(() => null);
+    if (run) review = `<div class="dc-sec"><h4>🔎 ${T('مراجعة قراراتك', 'Your decisions review')}</h4>${c.reveal.map((r, i) => { const st = (run.state || [])[i] || {}, ch = st.choice, ok = ch != null && ch === r.correct;
+      return `<div style="padding:10px 0;border-top:1px solid var(--border)"><b>${i + 1}. ${E(r.title || '')}</b> ${st.status === 'timeout' ? '⏰' : ch == null ? '' : r.correct == null ? '' : ok ? '✅' : '❌'}<div class="cmp-muted">${E(r.q || '')}</div>
+      <div class="cmp-ans">${st.status === 'timeout' ? T('انتهى الوقت', 'Timed out') : ch == null ? '—' : E((r.options || [])[ch] ?? '')}</div>${r.correct != null && !ok ? `<div class="cmp-muted" style="margin-top:4px">✔ ${T('القرار الأنسب: ', 'Best decision: ')}${E((r.options || [])[r.correct] ?? '')}</div>` : ''}${ch != null && r.feedback && r.feedback[ch] ? `<div class="cmp-ans" style="border-style:solid;border-color:#f0c040">🧭 ${E(r.feedback[ch])}</div>` : ''}${r.note ? `<div class="cmp-ans">💡 ${E(r.note)}</div>` : ''}</div>`; }).join('')}</div>`; }
+  const ruleLines = String(c.rules || '').split(/\r?\n+/).map(x => x.trim()).filter(Boolean);
+  const canPlay = k === 'reg' && !done;
+  body.innerHTML = `<button class="cmp-btn alt" id="cmpBack">← ${T('رجوع', 'Back')}</button>
+  <section class="dc-hero"><span class="dc-kicker">ATLASYA ARENA</span><h2 class="dc-title">${E(c.title || '60 SECONDS TO DECIDE')}</h2><div class="dc-tag">${E(c.tagline || 'Think Fast. Decide Smart.')}</div>
+    ${c.desc ? `<p class="dc-desc">${E(c.desc)}</p>` : ''}
+    <div class="dc-stats"><div class="dc-st"><b>${info ? info.participants : '—'}</b><span>${T('مشارك', 'Participants')}</span></div><div class="dc-st"><b>${n}</b><span>${T('جولات', 'Rounds')}</span></div><div class="dc-st"><b>${secs}s</b><span>${T('لكل قرار', 'Per decision')}</span></div><div class="dc-st"><b>${E(c.maxPoints || 100)}</b><span>${T('إجمالي النقاط', 'Total points')}</span></div></div>
+    ${prizes.length ? `<div class="dc-prizes">${prizes.slice(0, 3).map((p, i) => `<span>${medals[i]} ${E(p)} 🪙</span>`).join('')}</div>` : ''}
+    <div class="cmp-chips" style="justify-content:center;margin:14px 0"><span class="cmp-chip">🟢 ${new Date(ms(c.voteStart)).toLocaleString(AR() ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' })}</span><span class="cmp-chip">🔴 ${new Date(ms(c.regEnd)).toLocaleString(AR() ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' })}</span>${k === 'reg' ? `<span class="cmp-chip">${left(t)}</span>` : `<span class="cmp-chip">${l}</span>`}</div>
+    ${canPlay ? `<button class="dc-go" id="dcEnter">ENTER THE ARENA ⚡</button>${info && info.done && !info.finished ? `<div class="cmp-muted" style="margin-top:8px;color:#cfe3d8">${T('كمّل من الجولة ', 'Resume from round ')}${info.done + 1}</div>` : ''}` : done ? `<div class="dc-kicker">✅ ${T('خلّصت المسابقة', 'You completed the arena')}</div>` : `<div class="dc-kicker">${k === 'soon' ? T('لسه ما بدأتش', 'Not started yet') : l}</div>`}</section>
+  ${podium(c, [])}${dcLeaderboard(c)}${dcResultsHtml(res, c)}${review}
+  <div class="dc-sec"><h4>🎮 ${T('طريقة اللعب', 'How to play')}</h4><ol style="margin:0;padding-inline-start:22px"><li>${T(`${n || 10} جولات — كل جولة موقف جغرافي حقيقي ومعاك ${secs} ثانية لاتخاذ القرار.`, `${n || 10} rounds — each a real geospatial scenario with ${secs}s to decide.`)}</li><li>${T('اختار قرار واحد وأكّده — مفيش رجوع ولا إعادة جولة.', 'Pick one decision and confirm — no going back, no replays.')}</li><li>${T('القرار الصح علميًا أهم من السرعة، والسرعة بتتحسب بس لو قرارك صح.', 'A scientifically sound decision matters more than speed; speed only counts when your decision is right.')}</li><li>${T('بعض الجولات فيها تفسير مكتوب بتقيّمه لجنة التحكيم.', 'Some rounds include a written justification reviewed by the jury.')}</li><li>${T('الوقت محسوب على السيرفر، ولو قفلت الصفحة وقت جولة الوقت بيفضل ماشي.', 'Time is tracked on the server — closing the page does not pause a running round.')}</li><li>${T('الإجابات الصح والترتيب بيتعلنوا بعد نهاية المسابقة واعتماد النتائج.', 'Correct answers and ranking are published after the competition ends and results are approved.')}</li></ol></div>
+  ${ruleLines.length ? `<div class="dc-sec"><h4>📜 ${T('شروط المشاركة', 'Participation rules')}</h4><ul style="margin:0;padding-inline-start:22px">${ruleLines.map(x => `<li>${E(x)}</li>`).join('')}</ul></div>` : ''}`;
+  document.getElementById('cmpBack').onclick = () => { S.comp = null; renderCompetitions(); };
+  const en = document.getElementById('dcEnter'); if (en) en.onclick = () => { if (!uid || GUEST) return needReg(); dcArena(c, n, secs, info); };
+}
+
+/* ─── ساحة التحدي ─── */
+function dcArena(c, n, secs, info) {
+  let ov = document.getElementById('dcOv'); if (ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'dcOv'; ov.className = 'dc-ov'; ov.dir = AR() ? 'rtl' : 'ltr'; document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+  let tick = null, keyH = null, running = false;
+  const clear = () => { clearInterval(tick); tick = null; if (keyH) { document.removeEventListener('keydown', keyH); keyH = null; } };
+  const close = (refresh) => { clear(); ov.remove(); document.body.style.overflow = ''; if (refresh) renderCompetitions(); };
+  const top = (r, tot) => `<div class="dc-top"><span>⚡ ${E(c.title || '60 SECONDS TO DECIDE')}${tot ? ` · ROUND ${r}/${tot}` : ''}</span><span><button id="dcMute">${dcMute ? '🔇' : '🔊'}</button> <button id="dcExit">✕ ${T('خروج', 'Exit')}</button></span></div>`;
+  const wire = (guard) => { const m = ov.querySelector('#dcMute'); if (m) m.onclick = () => { dcMute = !dcMute; try { localStorage.setItem('dcMute', dcMute ? '1' : '0'); } catch (e) {} m.textContent = dcMute ? '🔇' : '🔊'; };
+    const x = ov.querySelector('#dcExit'); if (x) x.onclick = () => { if (guard && !confirm(T('لو خرجت دلوقتي الوقت بيفضل ماشي على السيرفر للجولة دي. تخرج؟', 'If you leave now the round timer keeps running on the server. Leave?'))) return; close(true); }; };
+  /* 1) التعليمات */
+  const rules = () => { ov.innerHTML = top() + `<div class="dc-main"><div class="dc-center"><div class="dc-kicker" style="border-color:#f0c040;color:#f0c040;padding:4px 14px;border-radius:99px;border:1px solid">BRIEFING</div><h2 class="dc-h" style="font-size:28px">${T('قبل ما تبدأ', 'Before you start')}</h2>
+    <div class="dc-card" style="text-align:start;line-height:2;max-width:560px">⏱ ${T(`كل جولة ${secs} ثانية، والمؤقّت بيبدأ فورًا أول ما تدوس "ابدأ الجولة".`, `Each round is ${secs}s and the timer starts immediately when you press "Start round".`)}<br>🎯 ${T('اختار قرار واحد وأكّده قبل ما الوقت يخلص.', 'Choose one decision and confirm before time runs out.')}<br>🚫 ${T('مفيش إعادة محاولة ولا تعديل بعد التأكيد.', 'No retries and no edits after confirming.')}<br>⌨️ ${T('من الكيبورد: 1-4 أو A-D للاختيار، Enter للتأكيد.', 'Keyboard: 1-4 or A-D to choose, Enter to confirm.')}</div>
+    <button class="dc-btn" id="dcReady">${T('أنا جاهز', "I'M READY")}</button></div></div>`; wire(false); ov.querySelector('#dcReady').onclick = () => { sfx(440, .15); intro(); }; };
+  /* 2) مشهد الدخول (سريع ويتخطّى بضغطة) */
+  const intro = () => { ov.innerHTML = `<div class="dc-main" style="cursor:pointer"><div class="dc-center"><div class="dc-intro-t">60 SECONDS<br>TO <b>DECIDE</b></div><div class="dc-intro-s">YOUR DECISION MATTERS</div><div class="dc-keys">${T('اضغط للتخطي', 'Tap to skip')}</div></div></div>`; sfx(220, .5, 'sawtooth'); let go = false; const next = () => { if (go) return; go = true; pre(); }; ov.onclick = next; setTimeout(next, 2300); };
+  /* 3) تحذير قبل الجولة */
+  const pre = (done) => { ov.onclick = null; clear(); const nx = (info && info.done || 0) + (pre.cnt || 0);
+    ov.innerHTML = top() + `<div class="dc-main"><div class="dc-center"><div class="dc-meta">GET READY</div><h2 class="dc-h" style="font-size:30px">${T('الجولة القادمة', 'Next round')}</h2><div class="dc-card">⚠️ ${T('المؤقّت هيبدأ فورًا أول ما تدوس.', 'The timer starts immediately when you press start.')}</div><button class="dc-btn" id="dcStart">${T('ابدأ الجولة', 'START ROUND')} ⏱</button><div class="dc-keys">Enter</div></div></div>`; wire(false);
+    const st = ov.querySelector('#dcStart'); const go = async () => { if (running) return; running = true; st.disabled = true; clear(); await load(); running = false; }; st.onclick = go;
+    keyH = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; document.addEventListener('keydown', keyH); };
+  const fail = (e, retry) => { const code = (e && (e.code || e.message)) || ''; const m = /not-started/.test(code) ? T('المسابقة لسه ما بدأتش', 'Not started yet') : /ended|closed/.test(code) ? T('المسابقة انتهت', 'The competition has ended') : /need-account/.test(code) ? T('سجّل دخولك الأول', 'Sign in first') : T('حصل خطأ — جرّب تاني', 'Something went wrong — try again'); toast(m, true); if (/ended|closed|not-started|need-account/.test(code)) close(true); else if (retry) retry(); };
+  /* 4) تحميل الجولة من السيرفر (هنا بيبدأ الوقت) */
+  const load = async () => { let r; try { r = await rpc(db, 'decide_next', { p_comp: c.id }); } catch (e) { return fail(e, pre); }
+    if (r.finished) return finish(); show(r); };
+  const finish = async () => { clear(); let res = null; try { res = await rpc(db, 'decide_my_result', { p_comp: c.id }); } catch (e) {}
+    sfx(660, .3); ov.innerHTML = top() + `<div class="dc-main"><div class="dc-center" style="min-height:0;padding-top:20px"><div style="font-size:54px">🏁</div><h2 class="dc-h" style="font-size:30px">${T('خلّصت كل الجولات!', 'All rounds complete!')}</h2></div><div style="color:var(--text)">${dcResultsHtml(res, c)}</div><div style="text-align:center"><button class="dc-btn" id="dcDone">${T('رجوع للمسابقة', 'Back to competition')}</button></div></div>`; wire(false); ov.querySelector('#dcDone').onclick = () => close(true); };
+  /* 5) عرض الجولة + المؤقّت */
+  const show = (r) => { const rd = r.round || {}, opts = rd.options || [], L = 'ABCDEFGH'; let sel = null, locked = false;
+    const endAt = performance.now() + Number(r.secondsLeft) * 1000, total = Number(r.time) || secs, CIRC = 2 * Math.PI * 40;
+    ov.innerHTML = top(r.idx + 1, r.total) + `<div class="dc-main"><div class="dc-card"><div class="dc-timer"><div class="dc-ring" id="dcRing"><svg width="96" height="96" viewBox="0 0 96 96"><circle class="bg" cx="48" cy="48" r="40"/><circle class="fg" id="dcFg" cx="48" cy="48" r="40" stroke-dasharray="${CIRC}" stroke-dashoffset="0"/></svg><b id="dcNum">${Math.ceil(r.secondsLeft)}</b></div>
+      <div><div class="dc-meta">SCENARIO ${String(r.idx + 1).padStart(2, '0')}${rd.category ? ' · ' + E(String(rd.category).toUpperCase()) : ''}${rd.difficulty ? ' · ' + E(String(rd.difficulty).toUpperCase()) : ''}</div><div class="dc-h">${E(rd.title || '')}</div></div></div>
+      ${rd.imageUrl ? `<img class="dc-img" src="${E(rd.imageUrl)}" alt="">` : ''}${rd.desc ? `<div class="dc-sc">${E(rd.desc).replace(/\n/g, '<br>')}</div>` : ''}${rd.info ? `<div class="dc-info">📊 ${E(rd.info)}</div>` : ''}
+      <div class="dc-q">${E(rd.q || '')}</div><div id="dcOpts">${opts.map((o, i) => `<button class="dc-opt" data-i="${i}"><i>${L[i]}</i><span>${E(o)}</span></button>`).join('')}</div>
+      ${rd.allowExplain ? `<textarea class="dc-ta" id="dcExp" rows="3" maxlength="400" placeholder="${T('اكتب تفسيرًا علميًا مختصرًا لقرارك (اختياري لكنه بيتقيّم)…', 'Briefly justify your decision (optional but graded)…')}"></textarea>` : ''}
+      <div style="display:flex;gap:10px;margin-top:14px;align-items:center"><button class="dc-btn" id="dcOk" disabled>${T('تأكيد القرار', 'CONFIRM DECISION')}</button><span class="dc-keys">1-4 / A-D · Enter</span></div></div></div>`; wire(true);
+    const ring = ov.querySelector('#dcRing'), fg = ov.querySelector('#dcFg'), num = ov.querySelector('#dcNum'), ok = ov.querySelector('#dcOk'); let lastSec = -1;
+    const pick = i => { if (locked || i < 0 || i >= opts.length) return; sel = i; ov.querySelectorAll('.dc-opt').forEach(b => b.classList.toggle('on', +b.dataset.i === i)); ok.disabled = false; sfx(520, .06); };
+    ov.querySelectorAll('.dc-opt').forEach(b => b.onclick = () => pick(+b.dataset.i));
+    const submit = async (timeout) => { if (locked) return; locked = true; clear(); ok.disabled = true; ov.querySelectorAll('.dc-opt').forEach(b => b.disabled = true);
+      const exp = ov.querySelector('#dcExp'); let out;
+      try { out = await rpc(db, 'decide_answer', { p_comp: c.id, p_idx: r.idx, p_choice: timeout ? null : sel, p_explain: exp ? exp.value.trim() : null }); }
+      catch (e) { const code = (e && (e.code || e.message)) || ''; if (/bad-round/.test(code)) { toast(T('الجولة دي اتقفلت', 'This round is already closed'), true); return pre(); } toast(T('تعذّر إرسال القرار — جرّب تاني', 'Could not send decision — retry'), true); locked = false; ok.disabled = sel == null; ov.querySelectorAll('.dc-opt').forEach(b => b.disabled = false); return; }
+      sfx(out.status === 'timeout' ? 180 : 700, .25);
+      ov.innerHTML = top(r.idx + 1, r.total) + `<div class="dc-main"><div class="dc-center"><div class="dc-lock">${out.status === 'timeout' ? '⏰' : '🔒'}</div><h2 class="dc-h">${out.status === 'timeout' ? 'TIME OUT' : T('تم تسجيل قرارك', 'DECISION LOCKED')}</h2>${out.feedback ? `<div class="dc-card" style="max-width:520px">🧭 ${E(out.feedback)}</div>` : ''}<button class="dc-btn" id="dcNext">${out.last ? T('عرض النتيجة', 'SEE RESULTS') : T('الجولة التالية', 'NEXT ROUND')} →</button></div></div>`; wire(false);
+      const nx = () => { clear(); out.last ? finish() : pre(); }; ov.querySelector('#dcNext').onclick = nx; keyH = e => { if (e.key === 'Enter') { e.preventDefault(); nx(); } }; document.addEventListener('keydown', keyH); if (!out.feedback) setTimeout(() => { if (document.getElementById('dcNext')) nx(); }, 1400); };
+    ok.onclick = () => submit(false);
+    keyH = e => { if (locked) return; const inTa = e.target && e.target.tagName === 'TEXTAREA'; if (e.key === 'Enter' && (!inTa || e.ctrlKey)) { if (sel != null) { e.preventDefault(); submit(false); } return; } if (inTa) return; const k = e.key.toUpperCase(), idx = /^[1-8]$/.test(k) ? +k - 1 : 'ABCDEFGH'.indexOf(k); if (idx >= 0 && k.length === 1) pick(idx); }; document.addEventListener('keydown', keyH);
+    const upd = () => { const left = Math.max(0, (endAt - performance.now()) / 1000), s = Math.ceil(left); fg.setAttribute('stroke-dashoffset', String(CIRC * (1 - left / total))); num.textContent = s;
+      ring.classList.toggle('warn', left <= 20 && left > 10); ring.classList.toggle('crit', left <= 10);
+      if (s !== lastSec) { lastSec = s; if (left <= 10 && left > 0) sfx(880, .05, 'square'); }
+      if (left <= 0) { clearInterval(tick); submit(sel == null); } };
+    upd(); tick = setInterval(upd, 100); };
+  rules();
+}
+
 async function quizView(body) {
   const c = S.comp, [k, l, t] = phase(c), uid = currentUid, qs = Array.isArray(c.questions) ? c.questions : [];
   const me = uid ? await getDoc(doc(db, 'competition_answers', c.id + '_' + uid)).then(d => d.exists() ? d.data() : null).catch(() => null) : null;
@@ -5719,7 +5849,7 @@ async function entryView(body) {
 }
 async function mine(body) {
   const uid = currentUid, cs = await loadComps();
-  const rows = (await Promise.all(cs.filter(c => c.type !== 'quiz').map(async c => (await loadEntries(c.id)).filter(e => e.uid === uid).map(e => ({ c, e }))))).flat();
+  const rows = (await Promise.all(cs.filter(c => c.type !== 'quiz' && c.type !== 'decide').map(async c => (await loadEntries(c.id)).filter(e => e.uid === uid).map(e => ({ c, e }))))).flat();
   const votesBy = await Promise.all(rows.map(r => loadVotes(r.c.id)));
   const qa = uid ? await getDocs(query(collection(db, 'competition_answers'), where('uid', '==', uid))).then(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => []) : [];
   const qrows = qa.map(a => ({ a, c: cs.find(x => x.id === a.compId) })).filter(x => x.c);
@@ -5743,7 +5873,7 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
       const cs = (await loadComps()).filter(c => c.status !== 'draft'), st = seasonState(); if (st === 'off' || (st === 'ended' && (SEASON || {}).archive !== 'archive')) return;
       const rank = c => ({ reg: 0, vote: 0, wait: 1, judging: 1, soon: 2, won: 3, done: 4 }[phase(c)[0]] ?? 5), list = cs.sort((a, b) => rank(a) - rank(b)).slice(0, 4); if (!list.length) return;
       blk.style.display = '';
-      box.innerHTML = list.map(c => { const [k, l, t] = phase(c); return `<div class="fc-offer"><div class="fc-offer-top"><h4>${c.type === 'quiz' ? '🧠' : '🗺️'} ${E(c.title)}</h4><span class="fc-off">${l}</span></div>${c.desc ? `<p>${E(String(c.desc).slice(0, 110))}</p>` : ''}${c.winners && c.winners.length ? `<p>🥇 ${E(c.winners[0].name)}</p>` : ''}<div class="fc-offer-meta"><span class="fc-left">${t ? left(t) : ''}</span><button class="fc-btn fc-btn-gold" type="button" onclick="_cmpOpenComp('${E(c.id)}')">${k === 'won' ? T('شوف الفائزين', 'See winners') : k === 'reg' ? T('شارك الآن', 'Join now') : T('فتح', 'Open')}</button></div></div>`; }).join('');
+      box.innerHTML = list.map(c => { const [k, l, t] = phase(c); return `<div class="fc-offer"><div class="fc-offer-top"><h4>${ico(c)} ${E(c.title)}</h4><span class="fc-off">${l}</span></div>${c.desc ? `<p>${E(String(c.desc).slice(0, 110))}</p>` : ''}${c.winners && c.winners.length ? `<p>🥇 ${E(c.winners[0].name)}</p>` : ''}<div class="fc-offer-meta"><span class="fc-left">${t ? left(t) : ''}</span><button class="fc-btn fc-btn-gold" type="button" onclick="_cmpOpenComp('${E(c.id)}')">${k === 'won' ? T('شوف الفائزين', 'See winners') : k === 'reg' ? T('شارك الآن', 'Join now') : T('فتح', 'Open')}</button></div></div>`; }).join('');
     } catch (e) { console.warn('[competitions home list]', e); } })();
     return r; }; }
 })();
@@ -15578,7 +15708,7 @@ window.openConsultationModal = function () { csTab('book'); };
 
         /* ═══════════ إصدار التطبيق + نافذة التحديث الإجباري (مرة واحدة) + معلومات التطبيق + تقييمات ═══════════
            لما تنزّل نسخة جديدة: غيّر ATL_APP_VERSION هنا + "version" في version.json بنفس القيمة → زر التحديث في الإعدادات بيتفتح للطلبة. */
-        window.ATL_APP_VERSION = '2026.12.11.5';
+        window.ATL_APP_VERSION = '2026.12.13.1';
         try { localStorage.setItem('atl_app_ver_running', window.ATL_APP_VERSION); } catch (e) {}
 
         window.atlCheckVersion = async function () {
