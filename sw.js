@@ -22,7 +22,7 @@
 importScripts('push-sw.js'); // الإشعارات الخارجية (Web Push)
 
 const ATL_SHELL_CACHE = 'atlasya-shell';   // ثابت — متغيّرش الاسم ده عشان النسخة المثبّتة متتمسحش بالغلط
-const ATL_SHELL = ['./', './index.html', './admin.html', './manifest.webmanifest', './manifest-admin.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/badge-96.png'];
+const ATL_SHELL = ['./style.css?v=238201c7', './script.js?v=14d98088', './auth.js?v=772d585b', './', './index.html', './admin.html', './manifest.webmanifest', './manifest-admin.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/badge-96.png'];
 const atlIsAdminPath = p => /admin|explore/i.test(p);   // الأدمن وصفحة الزائر (explore) = شبكة أولًا دايمًا (مش مثبّتة)، فالزوّار ياخدوا آخر نسخة
 
 self.addEventListener('install', e => {
@@ -69,6 +69,15 @@ self.addEventListener('fetch', e => {
   if (req.cache === 'no-store' || /version\.json$/i.test(url.pathname) || url.searchParams.has('_')) return;
 
   if (req.mode === 'navigate' && !atlIsAdminPath(url.pathname)) { e.respondWith(atlPinnedPage(req, url)); return; }
+
+  /* ملفات التنسيق والأكواد (بـ ?v=) مثبّتة مع صفحة الطالب */
+  if (/\/(style\.css|script\.js|auth\.js)$/.test(url.pathname) && url.searchParams.has('v')) {
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
+      if (res && res.status === 200) { const copy = res.clone(); caches.open(ATL_SHELL_CACHE).then(c => c.put(req, copy)); }
+      return res;
+    })));
+    return;
+  }
 
   /* باقي الملفات: شبكة أولًا، والكاش لو أوفلاين (زي الأول) */
   e.respondWith(
