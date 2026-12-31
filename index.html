@@ -15799,7 +15799,7 @@ window.openConsultationModal = function () { csTab('book'); };
 
         /* ═══════════ إصدار التطبيق + نافذة التحديث الإجباري (مرة واحدة) + معلومات التطبيق + تقييمات ═══════════
            لما تنزّل نسخة جديدة: غيّر ATL_APP_VERSION هنا + "version" في version.json بنفس القيمة → زر التحديث في الإعدادات بيتفتح للطلبة. */
-        window.ATL_APP_VERSION = '2026.12.31.6';
+        window.ATL_APP_VERSION = '2026.12.31.7';
         try { localStorage.setItem('atl_app_ver_running', window.ATL_APP_VERSION); } catch (e) {}
 
         window.atlCheckVersion = async function () {
@@ -25655,6 +25655,13 @@ body.ny-on.ny-snow #nySnow{display:block}
 #authBox.ny .auth-wrap.ny-big :is(label,label span){font-size:16px!important}
 #authBox.ny .auth-wrap.ny-big .btn-primary{min-height:58px;font-size:19px}
 #authBox.ny .auth-split>.auth-split-left{position:sticky!important;top:0!important;align-self:flex-start!important}}
+@media(min-width:900px){
+#authBox.ny .auth-split.ny-wide>.auth-split-left{flex-basis:46%!important;width:46%!important}
+#authBox.ny .auth-split.ny-wide>.auth-split-right{flex-basis:54%!important;width:54%!important}
+#authBox.ny .auth-wrap.ny-big{max-width:920px!important;padding:20px 30px!important}
+#authBox.ny .ny-big #signUpForm:not(.hidden){display:grid!important;grid-template-columns:1fr 1fr;column-gap:16px;row-gap:14px;align-items:start}
+#authBox.ny .ny-big #signUpForm>*{margin:0!important;min-width:0}
+#authBox.ny .ny-big #signUpForm>:is(h2,p,.form-row2,.btn-primary){grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){.ny *{animation:none!important}.ny-fx{display:none}}
 </style>
 <script>
@@ -25672,7 +25679,7 @@ var c=b.querySelector('.ny-fx'),g=c.getContext('2d'),W,H,f=[],p=[],t=0;
 function R(x){return Math.random()*x}
 function size(){W=c.width=innerWidth;H=c.height=innerHeight;f=[];for(var i=0;i<60;i++)f.push([R(W),R(H),1+R(2),.4+R(1)])}
 addEventListener('resize',size);size();
-var wr=b.querySelector('.auth-wrap');function fit(){if(!wr.offsetHeight)return;wr.style.zoom=1;wr.classList.remove('ny-big');if(innerWidth>=900){var big=wr.offsetHeight>800;wr.classList.toggle('ny-big',big);if(!big)wr.style.zoom=Math.min(1,(innerHeight-84)/wr.offsetHeight);b.scrollTop=0}}
+var wr=b.querySelector('.auth-wrap');function fit(){if(!wr.offsetHeight)return;wr.style.zoom=1;wr.classList.remove('ny-big');if(innerWidth>=900){var f=b.querySelector('#signUpForm'),big=!!f&&!f.classList.contains('hidden');wr.classList.toggle('ny-big',big);b.querySelector('.auth-split').classList.toggle('ny-wide',big);wr.style.zoom=Math.min(1,(innerHeight-84)/wr.offsetHeight);b.scrollTop=0}}
 addEventListener('resize',fit);new MutationObserver(function(l){if(l.some(function(x){return x.target!==wr}))fit()}).observe(b,{attributes:true,subtree:true,attributeFilter:['class']});setTimeout(fit,300);setTimeout(fit,1500);
 (function draw(){requestAnimationFrame(draw);if(!b.offsetParent&&getComputedStyle(b).display==='none')return;g.clearRect(0,0,W,H);g.fillStyle='#fff';g.globalAlpha=.75;
 f.forEach(function(s){s[1]+=s[3];s[0]+=Math.sin((s[1]+t)/40)*.3;if(s[1]>H){s[1]=0;s[0]=R(W)}g.beginPath();g.arc(s[0],s[1],s[2],0,7);g.fill()});
