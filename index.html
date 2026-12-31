@@ -7753,6 +7753,9 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
         }
 
         onAuthStateChanged(auth, (u) => { try { if (window.__atlBootAuth) window.__atlBootAuth(u); } catch (e) {} });
+        onAuthStateChanged(auth, (u) => { try { if (window.atlNY27Auth) window.atlNY27Auth(u && !u._pending && !(u._raw && u._raw.is_anonymous) ? u.uid : null, {
+            get: async (id) => { const s = await getDoc(doc(db, 'users', id)); return !!(s.exists() && s.data().ny2027Seen); },
+            set: (id) => updateDoc(doc(db, 'users', id), { ny2027Seen: true }) }); } catch (e) {} });
         onAuthStateChanged(auth, async (user) => {
             if (window.refreshMaintenanceOverlay) window.refreshMaintenanceOverlay(); // الإيميل التجريبي المستثنى بيتفحص عند كل تغيير مستخدم
             /* ضيف (Anonymous) جاي من لينك مشاركة خريطة: مفيش تسجيل ولا فتح للمنصة — بس صفحة الخريطة (_cmpGuestStart) */
@@ -15793,7 +15796,7 @@ window.openConsultationModal = function () { csTab('book'); };
 
         /* ═══════════ إصدار التطبيق + نافذة التحديث الإجباري (مرة واحدة) + معلومات التطبيق + تقييمات ═══════════
            لما تنزّل نسخة جديدة: غيّر ATL_APP_VERSION هنا + "version" في version.json بنفس القيمة → زر التحديث في الإعدادات بيتفتح للطلبة. */
-        window.ATL_APP_VERSION = '2026.12.31.3';
+        window.ATL_APP_VERSION = '2026.12.31.4';
         try { localStorage.setItem('atl_app_ver_running', window.ATL_APP_VERSION); } catch (e) {}
 
         window.atlCheckVersion = async function () {
@@ -24917,6 +24920,261 @@ body.light-mode .atl-t-b.pri{background:linear-gradient(135deg,#f97316,#d97706);
 })();
 </script>
 
+<!-- ═══════════ ATLASYA — احتفال رأس السنة 2027 (ملء الشاشة) ═══════════
+     • بيشتغل تلقائيًا أول ما الساعة تبقى 00:00:00 يوم 1 يناير 2027 بتوقيت القاهرة (بساعة السيرفر) — ولحد 12 يناير.
+     • مرة واحدة لكل طالب، وإعادة العرض من ⚙️ جوه الاحتفال أو من زر ❄️.
+     • لإلغائه: غيّر ENABLED إلى false. -->
+<style id="ny27Css">
+#ny27{position:fixed;inset:0;z-index:2147482000;direction:ltr;overflow:hidden;color:#fff;font-family:'Montserrat','Segoe UI',system-ui,sans-serif;opacity:0;transition:opacity 1.1s ease,transform 1.1s cubic-bezier(.4,0,.2,1),filter 1.1s}
+#ny27.on{opacity:1}
+#ny27.out{opacity:0;transform:scale(1.08);filter:blur(8px);pointer-events:none}
+#ny27 .bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,rgba(105,8,22,.95) 0%,rgba(40,3,12,.97) 45%,rgba(9,1,5,.985) 100%)}
+#ny27 canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#ny27 .core{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;pointer-events:none;opacity:0;transform:scale(.02)}
+#ny27.on .core{animation:ny27Core 3.4s cubic-bezier(.2,.7,.2,1) 1s forwards}
+#ny27 .core i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(255,244,205,.9) 0%,rgba(245,196,81,.42) 8%,rgba(214,130,30,.14) 20%,transparent 42%)}
+#ny27 .core b{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(rgba(255,214,120,.13) 0 3deg,transparent 3deg 15deg);-webkit-mask:radial-gradient(circle,#000 3%,transparent 36%);mask:radial-gradient(circle,#000 3%,transparent 36%);animation:ny27Spin 60s linear infinite}
+#ny27 .txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:64px 16px 40px;box-sizing:border-box;perspective:900px;overflow-y:auto}
+#ny27 .txt{background:radial-gradient(ellipse 62% 44% at 50% 50%,rgba(20,2,8,.55),rgba(20,2,8,0) 100%)}
+#ny27 .txt>:first-child{margin-top:auto}
+#ny27 .txt>:last-child{margin-bottom:auto}
+#ny27 h1{margin:0;font-weight:800;font-size:clamp(19px,6.2vw,62px);letter-spacing:.22em;padding-left:.22em;line-height:1.2;white-space:nowrap;text-shadow:0 0 22px rgba(255,206,110,.55),0 4px 18px rgba(0,0,0,.6)}
+#ny27 h1 span{display:inline-block;opacity:0}
+#ny27.on h1 span{animation:ny27Letter .9s cubic-bezier(.2,1.3,.4,1) forwards}
+#ny27 .yr{position:relative;font-weight:900;font-size:clamp(84px,min(31vw,34vh),300px);line-height:1;margin:.02em 0 .08em;opacity:0;filter:drop-shadow(0 0 34px rgba(245,190,70,.55)) drop-shadow(0 10px 0 rgba(80,30,0,.45))}
+#ny27 .yr span{display:block;background:linear-gradient(105deg,#a86a10 0%,#f3c554 22%,#fff6cf 40%,#f3c554 52%,#c4861d 70%,#ffe9a3 88%,#a86a10 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#ny27.on .yr{animation:ny27Year 1.5s cubic-bezier(.16,1,.3,1) 3.1s forwards}
+#ny27.on .yr span{animation:ny27Shine 4.5s linear infinite}
+#ny27 .l1,#ny27 .l2,#ny27 .go{opacity:0}
+#ny27 .l1{margin:8px 0 0;font-weight:600;font-size:clamp(14px,3.6vw,25px);color:#ffe7ad;line-height:1.5}
+#ny27 .l2{margin:8px 0 0;font-weight:400;font-size:clamp(12.5px,3vw,18px);color:rgba(255,240,235,.85);line-height:1.6}
+#ny27.on .l1{animation:ny27Up 1s ease 4s forwards}
+#ny27.on .l2{animation:ny27Up 1s ease 4.5s forwards}
+#ny27 .go{position:relative;overflow:hidden;flex-shrink:0;margin-top:26px;padding:16px 40px;border:0;border-radius:99px;cursor:pointer;font:800 clamp(14px,3.6vw,17px)/1 'Montserrat','Segoe UI',sans-serif;letter-spacing:.08em;color:#3a0610;background:linear-gradient(135deg,#fff0b8,#f0bd48 55%,#c98a1b);box-shadow:0 10px 36px rgba(240,189,72,.45),inset 0 1px 0 #fff}
+#ny27.on .go{animation:ny27Up 1s ease 5s forwards}
+#ny27 .go::after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.75) 50%,transparent 65%);transform:translateX(-120%);animation:ny27Sweep 3.2s ease-in-out infinite}
+#ny27 .go:focus-visible,#ny27 .tb button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#ny27 .tb{position:absolute;z-index:3;top:calc(12px + env(safe-area-inset-top,0px));right:12px;display:flex;gap:8px}
+#ny27 .tb button,#ny27 .set button{border:1px solid rgba(245,205,110,.5);background:rgba(40,4,12,.6);color:#ffe7ad;border-radius:99px;cursor:pointer;font:600 13px/1 'Montserrat','Segoe UI',sans-serif}
+#ny27 .tb button{min-width:42px;height:42px;font-size:17px;padding:0 10px}
+#ny27 .set{position:absolute;z-index:4;top:calc(62px + env(safe-area-inset-top,0px));right:12px;display:none;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:rgba(36,4,11,.95);border:1px solid rgba(245,205,110,.4);direction:rtl}
+#ny27 .set.open{display:flex}
+#ny27 .set button{padding:11px 18px}
+@keyframes ny27Core{0%{opacity:0;transform:scale(.02)}35%{opacity:1;transform:scale(.55)}55%{transform:scale(1.05)}100%{opacity:.72;transform:scale(1)}}
+@keyframes ny27Spin{to{transform:rotate(360deg)}}
+@keyframes ny27Letter{from{opacity:0;transform:translateY(34px) rotateX(-90deg)}to{opacity:1;transform:none}}
+@keyframes ny27Year{from{opacity:0;transform:translateZ(-900px) rotateX(28deg)}to{opacity:1;transform:none}}
+@keyframes ny27Shine{to{background-position:-250% 0}}
+@keyframes ny27Up{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes ny27Sweep{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+@media (prefers-reduced-motion:reduce){#ny27 *{animation:none!important}#ny27 h1 span,#ny27 .yr,#ny27 .l1,#ny27 .l2,#ny27 .go,#ny27 .core{opacity:1;transform:none}}
+</style>
+<script>
+(function () {
+  'use strict';
+  var ENABLED = true;
+  var END = Date.UTC(2027, 0, 12);      /* نهاية موسم الاحتفال */
+  var offset = 0, synced = false, uid = null, store = null, root = null, checking = false;
+  var now = function () { return Date.now() + offset; };
+  window.atlNow = now;                  /* العدّاد القديم بيستخدم نفس الساعة */
+  var LS = { g: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+             s: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+  /* السنة حسب توقيت القاهرة الفعلي */
+  var fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', year: 'numeric' });
+  function arrived(t) { return +fmt.format(new Date(t)) >= 2027; }
+  function inSeason() { var t = now(); return ENABLED && arrived(t) && t < END; }
+
+  /* مزامنة مع ساعة السيرفر — عشان لو ساعة الموبايل غلط الاحتفال ما يبدأش بدري */
+  function sync() {
+    var a = Date.now();
+    return fetch(location.pathname + '?_=' + a, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+      var d = Date.parse(r.headers.get('date')); if (d) { var b = Date.now(); offset = d + 500 - (a + b) / 2; if (Math.abs(offset) < 1500) offset = 0; synced = true; }
+    }).catch(function () {});
+  }
+
+  window.atlNY27Auth = function (id, s) { uid = id; store = s || null; if (!id) close(true); else check(); };
+  function key() { return 'atl_ny27_seen_' + uid; }
+  function markSeen() { LS.s(key(), '1'); if (store) store.set(uid).catch(function () {}); }
+
+  function busy() { return document.getElementById('atlBoot') || document.getElementById('atlUpdPrompt') || document.getElementById('atlForceUpd') || document.getElementById('atlUpdProg'); }
+
+  function check() {
+    if (checking || root || !uid || !inSeason() || document.hidden || busy() || LS.g(key())) return;
+    checking = true; var me = uid;
+    Promise.resolve(store ? store.get(me) : false).catch(function () { return false; }).then(function (seen) {
+      checking = false; if (me !== uid) return;
+      if (seen) { LS.s(key(), '1'); return; }
+      if (!busy() && !root) { markSeen(); show(); }
+    });
+  }
+
+  /* ───── الصوت: ألعاب نارية متولّدة بالكود (من غير ملفات) ─────
+     صفارة صعود + دقّة إطلاق ← فرقعة حادّة + دويّ عميق + طقطقة + صدى بعيد، وكل انفجار مكانه يمين/شمال حسب مكانه على الشاشة. */
+  var ac = null, sound = false, bus = null, verb = null, S = null;
+  function buf(sec, make) { var sr = ac.sampleRate, b = ac.createBuffer(1, sec * sr | 0, sr), d = b.getChannelData(0), peak = 0, i;
+    make(d, sr); for (i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i])); for (i = 0; i < d.length; i++) d[i] *= .95 / (peak || 1); return b; }
+  function mkBoom() { return buf(3.2, function (d, sr) {
+    var lp = 0, lp2 = 0, ph = 0, f0 = 55 + Math.random() * 30, dec = .28 + Math.random() * .2;
+    for (var i = 0; i < d.length; i++) { var t = i / sr, n = Math.random() * 2 - 1, a = 1 - Math.exp(-6.283 * (90 + 2600 * Math.exp(-t / .12)) / sr);
+      lp += a * (n - lp); lp2 += a * (lp - lp2); ph += 6.283 * (34 + f0 * Math.exp(-t / .09)) / sr;
+      d[i] = Math.tanh(n * Math.exp(-t / .006) * 1.3 + lp2 * Math.exp(-t / dec) * 4.5 + Math.sin(ph) * Math.exp(-t / .5) * .9); }
+    /* ارتداد الصوت من المباني */
+    [.21, .43, .78, 1.25].forEach(function (s, k) { var off = (s + Math.random() * .08) * sr | 0, g = .24 / (k + 1), y = 0;
+      for (var i = d.length - 1; i >= off; i--) { y += .06 * (d[i - off] - y); d[i] += y * g * 2; } });
+  }); }
+  function mkCrackle() { return buf(2.2, function (d, sr) {
+    for (var k = 0; k < 260; k++) { var at = (.08 + Math.pow(Math.random(), 1.6) * 1.9) * sr | 0, len = (.0015 + Math.random() * .006) * sr | 0, amp = (.15 + Math.random() * .85) * (1 - at / d.length), prev = 0;
+      for (var i = 0; i < len && at + i < d.length; i++) { var n = Math.random() * 2 - 1; d[at + i] += (n - prev) * amp * Math.exp(-4 * i / len); prev = n; } }
+  }); }
+  function mkWhistle() { return buf(.8, function (d, sr) {
+    var ph = 0, lp = 0;
+    for (var i = 0; i < d.length; i++) { var t = i / sr, u = t / .8, env = Math.min(1, t / .08) * Math.pow(1 - u, .8), n = Math.random() * 2 - 1;
+      ph += 6.283 * (700 + 1500 * u + Math.sin(t * 190) * 45) / sr; lp += .25 * (n - lp);
+      d[i] = (Math.sin(ph) * .35 + (n - lp) * .5) * env; }
+  }); }
+  function mkThump() { return buf(.35, function (d, sr) {
+    var lp = 0; for (var i = 0; i < d.length; i++) { var t = i / sr; lp += .035 * (Math.random() * 2 - 1 - lp); d[i] = lp * Math.exp(-t / .05) * 5 + Math.sin(6.283 * 75 * t) * Math.exp(-t / .06); }
+  }); }
+  function audio() {
+    if (!ac) { var A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A();
+      S = { boom: [mkBoom(), mkBoom(), mkBoom(), mkBoom()], crackle: [mkCrackle(), mkCrackle()], whistle: mkWhistle(), thump: mkThump() }; }
+    if (ac.state === 'suspended') ac.resume().catch(function () {});
+    return ac;
+  }
+  /* خط الخرج: ضاغط (عشان مفيش تشويه) + صدى مكان مفتوح */
+  function openBus() {
+    closeBus(); if (!ac) return;
+    var comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.release.value = .3; comp.connect(ac.destination);
+    bus = ac.createGain(); bus.gain.value = sound ? .9 : 0; bus.connect(comp);
+    var len = ac.sampleRate * 3 | 0, ir = ac.createBuffer(2, len, ac.sampleRate);
+    for (var c = 0; c < 2; c++) { var d = ir.getChannelData(c), y = 0; for (var i = 0; i < len; i++) { y += .18 * (Math.random() * 2 - 1 - y); d[i] = y * Math.pow(1 - i / len, 3.2); } }
+    verb = ac.createConvolver(); verb.buffer = ir; var wet = ac.createGain(); wet.gain.value = .35; verb.connect(wet); wet.connect(bus);
+  }
+  function closeBus() { if (bus) { var b = bus; bus = verb = null; b.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(function () { b.disconnect(); }, 900); } }
+  function setSound(on) { sound = on; if (bus) bus.gain.setTargetAtTime(on ? .9 : 0, ac.currentTime, .05); }
+  function play(b, vol, pan, delay, rate, wet) {
+    if (!sound || !bus || ac.state !== 'running') return;
+    var s = ac.createBufferSource(), g = ac.createGain(), out = g; s.buffer = b; s.playbackRate.value = rate || 1; g.gain.value = vol; s.connect(g);
+    if (ac.createStereoPanner) { out = ac.createStereoPanner(); out.pan.value = pan || 0; g.connect(out); }
+    out.connect(bus); if (wet !== false) out.connect(verb);
+    s.start(ac.currentTime + (delay || 0));
+  }
+  function rnd(a) { return a[Math.random() * a.length | 0]; }
+  function launchSnd(pan) { if (!sound || !S) return; play(S.thump, .35, pan); if (Math.random() < .45) play(S.whistle, .12, pan, .02, .9 + Math.random() * .25); }
+  function boom(pan, crackle) { if (!sound || !S) return;
+    var far = Math.random(), d = .03 + far * .14;
+    play(rnd(S.boom), .85 - far * .45, pan, d, 1.12 - far * .34);
+    if (crackle || Math.random() < .3) play(rnd(S.crackle), crackle ? .5 : .28, pan, d + .22, .85 + Math.random() * .3); }
+
+  /* ───── المؤثرات (Canvas) ───── */
+  var raf = 0, timers = [], cleanup = null;
+  function fx(back, front) {
+    var bx = back.getContext('2d'), fx_ = front.getContext('2d'), W, H, dpr, small;
+    var stars = [], rockets = [], parts = [], conf = [], dust = [], t0 = performance.now(), last = t0, next = 1700, sprites = {};
+    var COL = ['#ffd36b', '#ff3b4e', '#fff1c2', '#ff8a3d', '#e8173a'];
+    function sprite(c) { if (sprites[c]) return sprites[c]; var s = document.createElement('canvas'); s.width = s.height = 32; var x = s.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+      g.addColorStop(0, '#fff'); g.addColorStop(.18, c); g.addColorStop(.45, c + '55'); g.addColorStop(1, c + '00'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return (sprites[c] = s); }
+    function size() { W = innerWidth; H = innerHeight; small = W < 700; dpr = Math.min(devicePixelRatio || 1, small ? 1.25 : 1.5);
+      [back, front].forEach(function (c) { c.width = W * dpr; c.height = H * dpr; c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); });
+      stars = []; for (var i = 0; i < (small ? 70 : 150); i++) stars.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.3 + .3, p: Math.random() * 6.28 });
+      dust = []; for (i = 0; i < (small ? 24 : 55); i++) dust.push({ x: Math.random() * W, y: Math.random() * H, r: 3 + Math.random() * 9, v: .1 + Math.random() * .4, p: Math.random() * 6.28 }); }
+    size(); addEventListener('resize', size);
+    function launch(x, y) { rockets.push({ x: x + (Math.random() - .5) * 80, y: H + 10, sx: 0, sy: H + 10, tx: x, ty: y, t: 0, c: COL[Math.random() * COL.length | 0] }); launchSnd(x / W * 1.6 - .8); }
+    /* انفجار كروي (بعمق 3D): peony / ring / willow */
+    function explode(x, y, c) {
+      var type = Math.random() * 3 | 0, n = small ? 75 : 140, R = Math.min(W, H) * (small ? .0115 : .0085) * (.75 + Math.random() * .6), tilt = Math.random() * 1.1 - .55, c2 = COL[Math.random() * COL.length | 0];
+      for (var i = 0; i < n; i++) {
+        var th = Math.random() * 6.283, z = type === 1 ? 0 : Math.random() * 2 - 1, q = Math.sqrt(1 - z * z), sp = R * (type === 1 ? 1 : .85 + Math.random() * .2);
+        var vx = Math.cos(th) * q * sp, vy = Math.sin(th) * q * sp * (type === 1 ? .42 : 1), k = 1 + z * .3;
+        parts.push({ x: x, y: y, vx: (vx * Math.cos(tilt) - vy * Math.sin(tilt)) * k, vy: (vx * Math.sin(tilt) + vy * Math.cos(tilt)) * k, l: 1, d: type === 2 ? .007 : .012 + Math.random() * .006, s: (small ? 7 : 9) * k, c: type === 2 ? '#ffd36b' : (i % 4 ? c : c2), g: type === 2 ? .055 : .035, f: type === 2 ? .958 : .968 });
+      }
+      boom(x / W * 1.6 - .8, type === 2);
+    }
+    function confetti(n, spread) { for (var i = 0; i < n; i++) conf.push({ x: Math.random() * W, y: -12 - Math.random() * (spread || 60), vy: 1 + Math.random() * 2.2, p: Math.random() * 6.28, r: Math.random() * 6.28, s: 5 + Math.random() * 7, c: ['#ffd36b', '#d9a02b', '#e8173a', '#a80f28', '#fff1c2'][i % 5] }); }
+    var sprayed = false;
+    function frame(t) {
+      raf = requestAnimationFrame(frame);
+      var dt = Math.min(3, (t - last) / 16.67), age = t - t0; last = t;
+      bx.globalCompositeOperation = 'destination-out'; bx.fillStyle = 'rgba(0,0,0,' + Math.min(1, .22 * dt) + ')'; bx.fillRect(0, 0, W, H);
+      bx.globalCompositeOperation = 'lighter';
+      var i, p;
+      for (i = 0; i < stars.length; i++) { p = stars[i]; bx.globalAlpha = .12 + .2 * Math.abs(Math.sin(p.p + age / 900)); bx.fillStyle = '#fff1c2'; bx.fillRect(p.x, p.y, p.r, p.r); }
+      if (age > next) {
+        var early = age < 6000, x = W * (.1 + Math.random() * .8), y = H * (.1 + Math.random() * .32);
+        launch(x, y); if (early && !small) launch(W - x, y + 40);
+        next = age + (early ? 380 : age < 30000 ? 800 + Math.random() * 500 : 2200);
+      }
+      for (i = rockets.length - 1; i >= 0; i--) { p = rockets[i]; p.t = Math.min(1, p.t + .022 * dt); var e = 1 - Math.pow(1 - p.t, 2.4);
+        p.x = p.sx = p.tx; p.y = p.sy + (p.ty - p.sy) * e;
+        bx.globalAlpha = 1; bx.drawImage(sprite(p.c), p.x - 6, p.y - 6, 12, 12);
+        if (p.t >= 1) { rockets.splice(i, 1); explode(p.tx, p.ty, p.c); } }
+      for (i = parts.length - 1; i >= 0; i--) { p = parts[i]; var fr = Math.pow(p.f, dt); p.vx *= fr; p.vy = p.vy * fr + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.l -= p.d * dt;
+        if (p.l <= 0) { parts.splice(i, 1); continue; }
+        bx.globalAlpha = Math.min(1, p.l * 1.5) * (p.l < .35 && Math.random() < .35 ? .2 : 1); bx.drawImage(sprite(p.c), p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+      /* الأمام: كونفيتي + غبار دهبي */
+      fx_.clearRect(0, 0, W, H);
+      for (i = 0; i < dust.length; i++) { p = dust[i]; p.y -= p.v * dt; if (p.y < -12) p.y = H + 12; fx_.globalAlpha = age < 1500 ? 0 : .18 + .22 * Math.abs(Math.sin(p.p + age / 700)); fx_.drawImage(sprite('#ffd36b'), p.x + Math.sin(p.p + age / 1800) * 18, p.y, p.r, p.r); }
+      if (!sprayed && age > 2400) { sprayed = true; confetti(small ? 80 : 170, H * .7); }
+      if (age > 4000 && conf.length < (age < 30000 ? (small ? 90 : 180) : 40) && Math.random() < .5) confetti(1);
+      fx_.globalAlpha = .95;
+      for (i = conf.length - 1; i >= 0; i--) { p = conf[i]; p.y += p.vy * dt; p.p += .05 * dt; p.r += .09 * dt; p.x += Math.sin(p.p) * .9 * dt;
+        if (p.y > H + 20) { conf.splice(i, 1); continue; }
+        fx_.save(); fx_.translate(p.x, p.y); fx_.rotate(p.p); fx_.scale(1, Math.cos(p.r)); fx_.fillStyle = p.c; fx_.fillRect(-p.s / 2, -p.s * .3, p.s, p.s * .6); fx_.restore(); }
+    }
+    function vis() { cancelAnimationFrame(raf); if (!document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+    document.addEventListener('visibilitychange', vis);
+    raf = requestAnimationFrame(frame);
+    return function () { cancelAnimationFrame(raf); removeEventListener('resize', size); document.removeEventListener('visibilitychange', vis); };
+  }
+
+  /* ───── العرض ───── */
+  function show() {
+    if (root) return;
+    var letters = 0, title = 'HAPPY NEW YEAR'.split('').map(function (ch) { return ch === ' ' ? ' ' : '<span style="animation-delay:' + (2.3 + letters++ * .065).toFixed(2) + 's">' + ch + '</span>'; }).join('');
+    root = document.createElement('div'); root.id = 'ny27'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Happy New Year 2027');
+    root.innerHTML = '<div class="bg"></div><div class="core" aria-hidden="true"><b></b><i></i></div><canvas class="cb" aria-hidden="true"></canvas>' +
+      '<div class="txt"><h1>' + title + '</h1><div class="yr"><span>2027</span></div><p class="l1">A New Year. New Skills. New Horizons.</p><p class="l2">Welcome to a New Journey with ATLASYA.</p><button type="button" class="go">Explore 2027 ✦</button></div>' +
+      '<canvas class="cf" aria-hidden="true"></canvas>' +
+      '<div class="tb"><button type="button" class="snd"></button><button type="button" class="cog" aria-label="Celebration settings">⚙️</button></div>' +
+      '<div class="set"><button type="button" class="again">🎆 إعادة العرض</button></div>';
+    document.body.appendChild(root);
+    var prevOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    var el = root, snd = el.querySelector('.snd'), set = el.querySelector('.set');
+    function paint() { var on = sound && ac && ac.state === 'running'; snd.textContent = on ? '🔊' : '🔇'; snd.setAttribute('aria-label', on ? 'Mute' : 'Turn sound on'); }
+    var muted = LS.g('atl_ny27_mute') === '1';
+    if (audio()) { sound = !muted; openBus(); ac.onstatechange = paint; }
+    paint();
+    snd.onclick = function () { var on = sound && ac && ac.state === 'running'; setSound(!on); LS.s('atl_ny27_mute', sound ? '0' : '1'); if (sound && audio()) { if (!bus) openBus(); ac.resume().then(function () { boom(0, true); paint(); }).catch(function () {}); } paint(); };
+    el.querySelector('.cog').onclick = function () { set.classList.toggle('open'); };
+    el.querySelector('.again').onclick = function () { close(true); show(); };
+    el.querySelector('.go').onclick = function () { close(false); try { window.navigate('dashboard'); } catch (e) {} };
+    function keys(e) { if (e.key === 'Escape') close(false); }
+    document.addEventListener('keydown', keys);
+    void el.offsetWidth; el.classList.add('on');
+    var still = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+    var stop = still ? function () {} : fx(el.querySelector('.cb'), el.querySelector('.cf'));
+    cleanup = function () { stop(); closeBus(); document.removeEventListener('keydown', keys); document.body.style.overflow = prevOverflow; };
+  }
+  function close(instant) {
+    if (!root) return;
+    var el = root; root = null; timers.forEach(clearTimeout); timers = [];
+    var done = function () { el.remove(); };
+    var clean = cleanup; cleanup = null;
+    if (instant) { if (clean) clean(); done(); }
+    else { el.classList.add('out'); setTimeout(function () { if (clean && !root) clean(); done(); }, 1100); }
+  }
+  window.atlNY27 = { show: function () { if (inSeason()) show(); }, check: check, replay: function () { if (inSeason()) show(); }, available: inSeason };
+
+  /* المؤقّت: فحص كل ثانية، ونبضة مظبوطة على لحظة منتصف الليل */
+  var MIDNIGHT = Date.UTC(2026, 11, 31, 22, 0, 0), armed = 0;
+  function arm() { clearTimeout(armed); var l = MIDNIGHT - now(); if (l > 0 && l < 864e5) armed = setTimeout(check, l + 30); }
+  setInterval(check, 1000);
+  sync().then(arm);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) sync().then(function () { arm(); check(); }); });
+})();
+</script>
+
 <!-- ═══════════ ATLASYA — New Year & Winter Edition 2027 (مؤقت + قابل للإلغاء) ═══════════
      • إيقاف نهائي: غيّر ATL_NY_ENABLED إلى false (الهوية الأصلية ترجع فورًا).
      • بيشتغل تلقائيًا من 20 ديسمبر 2026 لحد 12 يناير 2027 وبعدها بيقفل لوحده.
@@ -25127,7 +25385,7 @@ body.ny-on.ny-snow #nySnow{display:block}
   }
   function tickCd() {
     var box = document.getElementById('nyCd'); if (!box) { clearInterval(cdT); cdT = 0; return; }
-    var l = NEWYEAR - Date.now();
+    var l = NEWYEAR - (window.atlNow ? window.atlNow() : Date.now());
     if (l <= 0) { clearInterval(cdT); cdT = 0; celebrate(box); return; }
     var v = { d: Math.floor(l / 864e5), h: Math.floor(l % 864e5 / 36e5), m: Math.floor(l % 36e5 / 6e4), s: Math.floor(l % 6e4 / 1e3) };
     for (var k = 0; k < 4; k++) setCard(UNITS[k], pad(v[UNITS[k]]), !document.hidden);
@@ -25142,29 +25400,7 @@ body.ny-on.ny-snow #nySnow{display:block}
   }
   function celebrate(box) {
     box.innerHTML = '<div class="ny-hny"><span class="em">🎆</span><h4>HAPPY NEW YEAR 2027!</h4><p>Get Ready for a New Beginning with ATLASYA! ✨</p></div>';
-    fireworks();
-  }
-  /* ألعاب نارية + كونفيتي (Canvas مؤقت ~9 ثواني ثم يتشال) */
-  var fxRun = 0;
-  function fireworks() {
-    if (fxRun || Date.now() - (window.__nyFx || 0) < 60000) return; window.__nyFx = Date.now(); fxRun = 1;
-    var c = document.createElement('canvas'); c.id = 'nyFx'; document.body.appendChild(c);
-    var x = c.getContext('2d'), w = c.width = innerWidth, h = c.height = innerHeight, P = [], C = [], t0 = Date.now(), last = 0;
-    var col = ['#f5d27a', '#ef4444', '#fff', '#ffb3b3', '#fbbf24'];
-    function burst() { var cx0 = w * (.15 + Math.random() * .7), cy0 = h * (.12 + Math.random() * .4), cc = col[Math.random() * col.length | 0];
-      for (var i = 0; i < 46; i++) { var a = i / 46 * 6.283, s = 1.5 + Math.random() * 3.2; P.push({ x: cx0, y: cy0, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 1, c: cc }); } }
-    for (var i = 0; i < 110; i++) C.push({ x: Math.random() * w, y: -20 - Math.random() * h * .6, vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.28, vr: (Math.random() - .5) * .3, s: 5 + Math.random() * 6, c: col[Math.random() * col.length | 0] });
-    (function f() {
-      var t = Date.now() - t0; if (t > 9000 || !document.body.contains(c)) { c.remove(); fxRun = 0; return; }
-      x.clearRect(0, 0, w, h);
-      if (t < 6500 && t - last > 520) { last = t; burst(); }
-      var i, p;
-      for (i = P.length - 1; i >= 0; i--) { p = P[i]; p.x += p.vx; p.y += p.vy; p.vy += .04; p.vx *= .985; p.l -= .014; if (p.l <= 0) { P.splice(i, 1); continue; } x.globalAlpha = p.l; x.fillStyle = p.c; x.fillRect(p.x, p.y, 2.6, 2.6); }
-      x.globalAlpha = 1;
-      for (i = 0; i < C.length; i++) { p = C[i]; p.x += p.vx; p.y += p.vy; p.r += p.vr; if (p.y > h + 20) { if (t < 5000) { p.y = -20; p.x = Math.random() * w; } else continue; }
-        x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); }
-      requestAnimationFrame(f);
-    })();
+    if (window.atlNY27) window.atlNY27.check();
   }
   /* يتنادى من fcRenderHome بعد رسم الهيرو */
   window.nyHero = function (area) {
@@ -25181,7 +25417,7 @@ body.ny-on.ny-snow #nySnow{display:block}
     [['🎄', 'bottom:6%;inset-inline-start:4%', 0], ['🎁', 'bottom:5%;inset-inline-end:30%', .8], ['⭐', 'top:14%;inset-inline-end:8%', 1.6], ['🎄', 'bottom:3%;inset-inline-start:15%', 2.2]].forEach(function (o) {
       var s = document.createElement('i'); s.className = 'ny-orn'; s.textContent = o[0]; s.style.cssText = o[1] + ';animation-delay:' + o[2] + 's;font-style:normal'; hero.appendChild(s);
     });
-    if (NEWYEAR - Date.now() <= 0) celebrate(cd); else { buildCd(cd); tickCd(); clearInterval(cdT); cdT = setInterval(tickCd, 1000); }
+    if (NEWYEAR - (window.atlNow ? window.atlNow() : Date.now()) <= 0) celebrate(cd); else { buildCd(cd); tickCd(); clearInterval(cdT); cdT = setInterval(tickCd, 1000); }
   };
 
   /* ── زر التحكم (يظهر فقط خلال الموسم) ── */
@@ -25190,6 +25426,10 @@ body.ny-on.ny-snow #nySnow{display:block}
     ctl.innerHTML = '<div id="nyPanel"><label>❄️ تساقط الثلج<input type="checkbox" id="nyS"></label><label>🎄 ثيم رأس السنة<input type="checkbox" id="nyT"></label></div><button type="button" aria-label="Winter theme">❄️</button>';
     document.body.appendChild(ctl);
     var pn = ctl.querySelector('#nyPanel'), cs = ctl.querySelector('#nyS'), ct = ctl.querySelector('#nyT');
+    var rp = document.createElement('button'); rp.type = 'button'; rp.textContent = '🎆 إعادة احتفال 2027';
+    rp.style.cssText = 'display:none;width:100%;margin-top:6px;padding:9px;border-radius:10px;border:1px solid rgba(231,200,115,.5);background:#7f1d1d;color:#fff;font:700 13px inherit;cursor:pointer';
+    rp.onclick = function () { pn.classList.remove('open'); if (window.atlNY27) window.atlNY27.replay(); }; pn.appendChild(rp);
+    ctl.querySelector('button').addEventListener('click', function () { rp.style.display = window.atlNY27 && window.atlNY27.available() ? 'block' : 'none'; });
     cs.checked = snowOn; ct.checked = active;
     ctl.querySelector('button').onclick = function (e) { e.stopPropagation(); pn.classList.toggle('open'); };
     document.addEventListener('click', function (e) { if (!ctl.contains(e.target)) pn.classList.remove('open'); });
