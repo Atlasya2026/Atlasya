@@ -5429,6 +5429,8 @@ const updateDoc = async (ref, ...rest) => _sbUpdateDoc(ref, ...(await Promise.al
         } catch (e) {}
     };
 
+    window.nyGiftRpc = (n, a) => rpc(db, n, a);
+    onAuthStateChanged(auth, (u) => { setTimeout(() => window.nyGiftAdminInit && window.nyGiftAdminInit(u), 1500); });
     onAuthStateChanged(auth, async (user) => {
         if (user) {
             // If admin already logged in via local credentials, don't interfere
@@ -16968,5 +16970,90 @@ async function csAdmShowLink(id, btn) {
 
 <script>window.ATLASYA_PWA = { admin: true };</script>
 <script src="pwa-install.js" defer></script>
+<!-- ═══════════ لوحة صندوق مفاجآت رأس السنة (سوبر أدمن) ═══════════ -->
+<style>
+#nga{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.72);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;direction:rtl}
+#nga .p{width:100%;max-width:720px;background:var(--card,#10201a);color:var(--text,#eee);border:1px solid rgba(243,197,84,.4);border-radius:18px;padding:18px;box-sizing:border-box}
+#nga h3{margin:18px 0 8px;font-size:15px;color:#f3c554}
+#nga input,#nga select{width:100%;box-sizing:border-box;padding:9px;border-radius:9px;border:1px solid rgba(128,128,128,.4);background:var(--input-bg,#0b1712);color:inherit;font-family:inherit}
+#nga label{display:block;font-size:12px;opacity:.9;min-width:0}
+#nga .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+#nga button{padding:8px 14px;border-radius:9px;border:1px solid rgba(243,197,84,.5);background:rgba(243,197,84,.12);color:inherit;cursor:pointer;font-family:inherit;font-weight:700}
+#nga .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.25);font-size:13px}
+#nga .row>span{flex:1;min-width:150px}
+</style>
+<script>
+(function () {
+  'use strict';
+  var E = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+  var call = function (n, a) { return window.nyGiftRpc(n, a); };
+  /* تحويل وقت القاهرة ↔ ISO */
+  function cairo(ms) { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ms)).replace(' ', 'T'); }
+  function toIso(v) { var u = Date.parse(v + 'Z'); var off = Date.parse(cairo(u) + 'Z') - u; return new Date(u - off).toISOString(); }
+  var data = null, box = null, editing = null;
+  var KINDS = { coins: 'كوينز', badge: 'شارة البروفايل', coupon: 'كوبون خصم Pro', surprise: 'مفاجأة (تسليم يدوي)' };
+
+  function load() { return call('ny_gift_admin_get').then(function (d) { data = d; paint(); }); }
+  function run(p) { p.then(load).catch(function (e) { alert('فشل: ' + (e.message || e)); }); }
+  function field(label, id, val, type) { return '<label>' + label + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + E(val) + '"></label>'; }
+  function paint() {
+    if (!box) return;
+    var k = data.campaign, live = data.rewards.filter(function (r) { return r.active && r.stock !== 0; });
+    var total = live.reduce(function (a, r) { return a + r.weight; }, 0), r = editing || { kind: 'coins', weight: 10, active: true };
+    box.querySelector('.p').innerHTML =
+      '<div class="row"><span><b style="font-size:18px">🎁 صندوق مفاجآت رأس السنة</b></span><button data-a="close">✕</button></div>' +
+      '<h3>الحملة (بتوقيت القاهرة)</h3><div class="g"><label>الحالة<select id="ngaOn"><option value="0">متوقفة</option><option value="1"' + (k.enabled ? ' selected' : '') + '>شغالة</option></select></label>' +
+      field('تبدأ', 'ngaS', cairo(k.starts_at), 'datetime-local') + field('تنتهي', 'ngaE', cairo(k.ends_at), 'datetime-local') + '</div><p><button data-a="camp">حفظ الحملة</button></p>' +
+      '<h3>المكافآت</h3>' + (live.length ? '' : '<p style="font-size:13px">⚠️ مفيش مكافآت متاحة، فالصندوق مش هيظهر للطلبة.</p>') +
+      data.rewards.map(function (x) {
+        var on = x.active && x.stock !== 0;
+        return '<div class="row"><span><b>' + E(x.label_ar) + '</b> · ' + KINDS[x.kind] + '<br>الاحتمال: ' + (on ? (x.weight * 100 / total).toFixed(1) + '%' : 'موقوفة') + ' · المتبقي: ' + (x.stock == null ? 'بلا حد' : x.stock) + '</span>' +
+          '<button data-a="edit" data-id="' + x.id + '">تعديل</button><button data-a="del" data-id="' + x.id + '">حذف</button></div>';
+      }).join('') +
+      '<h3>' + (editing ? 'تعديل مكافأة' : 'إضافة مكافأة') + '</h3><div class="g"><label>النوع<select id="ngaK">' +
+      Object.keys(KINDS).map(function (x) { return '<option value="' + x + '"' + (x === r.kind ? ' selected' : '') + '>' + KINDS[x] + '</option>'; }).join('') + '</select></label>' +
+      field('الاسم بالعربي', 'ngaAr', r.label_ar) + field('الاسم بالإنجليزي', 'ngaEn', r.label_en) + field('عدد الكوينز', 'ngaC', r.coins, 'number') +
+      field('نسبة الخصم %', 'ngaP', r.percent, 'number') + field('على اشتراك كام شهر (اختياري)', 'ngaM', r.months, 'number') + field('الكوبون صالح كام يوم', 'ngaV', r.valid_days, 'number') +
+      field('الوزن (الأكبر = احتمال أعلى)', 'ngaW', r.weight, 'number') + field('الكمية (فاضي = بلا حد)', 'ngaQ', r.stock, 'number') +
+      '<label>مفعّلة<select id="ngaA"><option value="1">نعم</option><option value="0"' + (r.active === false ? ' selected' : '') + '>لا</option></select></label></div>' +
+      '<p><button data-a="save">حفظ المكافأة</button> ' + (editing ? '<button data-a="new">إلغاء</button>' : '') + '</p>' +
+      '<h3>الصناديق المفتوحة: ' + data.opened + ' (آخر 200)</h3>' + data.claims.map(function (c) {
+        return '<div class="row"><span>' + E(c.name || '—') + ' · ' + E(c.email) + '</span><span>' + E(c.reward.label_ar) + (c.coupon_code ? ' · ' + E(c.coupon_code) : '') + '</span><b>' + (c.status === 'claimed' ? 'استلم ✓' : 'لسه ما استلمش') + '</b></div>';
+      }).join('');
+  }
+  function v(id) { return box.querySelector('#' + id).value.trim(); }
+  function num(id) { var x = v(id); return x === '' ? null : Number(x); }
+  function click(e) {
+    var b = e.target.closest('button[data-a]'); if (!b) return;
+    var a = b.getAttribute('data-a'), id = b.getAttribute('data-id');
+    if (a === 'close') { box.remove(); box = null; }
+    else if (a === 'edit') { editing = data.rewards.filter(function (x) { return x.id === id; })[0]; paint(); }
+    else if (a === 'new') { editing = null; paint(); }
+    else if (a === 'del') { if (confirm('تحذف المكافأة؟')) run(call('ny_gift_admin_delete_reward', { p_id: id })); }
+    else if (a === 'camp') run(call('ny_gift_admin_save_campaign', { p_enabled: v('ngaOn') === '1', p_starts: toIso(v('ngaS')), p_ends: toIso(v('ngaE')) }));
+    else if (a === 'save') {
+      var kind = v('ngaK'), p = { kind: kind, label_ar: v('ngaAr'), label_en: v('ngaEn'), weight: num('ngaW'), stock: num('ngaQ'), active: v('ngaA') === '1',
+        coins: kind === 'coins' ? num('ngaC') : null, percent: kind === 'coupon' ? num('ngaP') : null, months: kind === 'coupon' ? num('ngaM') : null, valid_days: kind === 'coupon' ? num('ngaV') : null };
+      if (editing) p.id = editing.id;
+      editing = null; run(call('ny_gift_admin_save_reward', { p: p }));
+    }
+  }
+  function openPanel() {
+    if (box) return;
+    box = document.createElement('div'); box.id = 'nga'; box.innerHTML = '<div class="p">جاري التحميل…</div>'; box.addEventListener('click', click); document.body.appendChild(box);
+    editing = null; load().catch(function (e) { box.querySelector('.p').textContent = 'تعذّر التحميل: ' + (e.message || e); box.addEventListener('click', function () { box && box.remove(); box = null; }); });
+  }
+  /* الزر يظهر للسوبر أدمن بس — السيرفر هو اللي بيقرر */
+  window.nyGiftAdminInit = function (user) {
+    var old = document.getElementById('menuAdminNyGift'); if (old) old.remove();
+    if (!user) return;
+    call('ny_gift_admin_get').then(function () {
+      var ref = document.getElementById('menuAdminMembers'); if (!ref || document.getElementById('menuAdminNyGift')) return;
+      var b = document.createElement('button'); b.id = 'menuAdminNyGift'; b.type = 'button'; b.className = 'nav-item'; b.textContent = '🎁 صندوق رأس السنة'; b.onclick = openPanel;
+      ref.parentNode.insertBefore(b, ref);
+    }).catch(function () {});
+  };
+})();
+</script>
 </body>
 </html>
