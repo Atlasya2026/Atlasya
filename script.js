@@ -1,4 +1,3 @@
-
 /* Old GitHub Pages address → show the "we moved" page and stop loading the app */
 (function(){ if(/(^|\.)github\.io$/i.test(location.hostname)){ window.stop(); location.replace('moved.html'+location.search+location.hash); } })();
 
@@ -7286,7 +7285,7 @@ window.openConsultationModal = function () { csTab('book'); };
 
         /* ═══════════ إصدار التطبيق + نافذة التحديث الإجباري (مرة واحدة) + معلومات التطبيق + تقييمات ═══════════
            لما تنزّل نسخة جديدة: غيّر ATL_APP_VERSION هنا + "version" في version.json بنفس القيمة → زر التحديث في الإعدادات بيتفتح للطلبة. */
-        window.ATL_APP_VERSION = '2026.12.31.4';
+        window.ATL_APP_VERSION = '2026.1.1.1';
         try { localStorage.setItem('atl_app_ver_running', window.ATL_APP_VERSION); } catch (e) {}
 
         window.atlCheckVersion = async function () {
