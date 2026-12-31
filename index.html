@@ -7753,6 +7753,8 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
         }
 
         onAuthStateChanged(auth, (u) => { try { if (window.__atlBootAuth) window.__atlBootAuth(u); } catch (e) {} });
+        window.nyGiftRpc = (n, a) => rpc(db, n, a);
+        onAuthStateChanged(auth, () => { try { if (window.nyGiftReset) window.nyGiftReset(); } catch (e) {} });
         onAuthStateChanged(auth, (u) => { try { if (window.atlNY27Auth) window.atlNY27Auth(u && !u._pending && !(u._raw && u._raw.is_anonymous) ? u.uid : null, {
             get: async (id) => { const s = await getDoc(doc(db, 'users', id)); return !!(s.exists() && s.data().ny2027Seen); },
             set: (id) => updateDoc(doc(db, 'users', id), { ny2027Seen: true }) }); } catch (e) {} });
@@ -9760,6 +9762,7 @@ if (typeof window.renderDashboard === 'function') { const _o = window.renderDash
             </div>`;
             const er = document.getElementById('fcEarth'); if (er) er.src = HM_EARTH;
             try { window.nyHero && window.nyHero(area); } catch (e) {}
+            try { window.nyGiftMount && window.nyGiftMount(); } catch (e) {}
 
             /* العداد التنازلي — بتوقيت القاهرة (الهدف لحظة مطلقة فمش بيتأثر بتوقيت جهاز الطالب) ويقف عند صفر */
             let cdTimer = null;
@@ -15796,7 +15799,7 @@ window.openConsultationModal = function () { csTab('book'); };
 
         /* ═══════════ إصدار التطبيق + نافذة التحديث الإجباري (مرة واحدة) + معلومات التطبيق + تقييمات ═══════════
            لما تنزّل نسخة جديدة: غيّر ATL_APP_VERSION هنا + "version" في version.json بنفس القيمة → زر التحديث في الإعدادات بيتفتح للطلبة. */
-        window.ATL_APP_VERSION = '2026.12.31.4';
+        window.ATL_APP_VERSION = '2026.12.31.5';
         try { localStorage.setItem('atl_app_ver_running', window.ATL_APP_VERSION); } catch (e) {}
 
         window.atlCheckVersion = async function () {
@@ -22098,6 +22101,7 @@ async function csAdmShowLink(id, btn) {
   function paintProfile(p) {
     const root = document.getElementById('pfRoot'); if (!root) return;
     window._pfData = p;
+    if (p.is_me) setTimeout(function () { window.nyGiftBadge && window.nyGiftBadge(); }, 0);
     if (p.private) {
       root.innerHTML = `<div class="lbp-card" style="text-align:center;padding:34px 18px">${avatar(p.avatar, p.name, 84)}<h2 style="margin:12px 0 4px">${esc(p.name)}</h2><div style="color:var(--muted);margin-bottom:12px">${p.username ? '@' + esc(p.username) : ''}</div><div class="lbp-chip">🔒 ${T('هذا الملف خاص', 'This profile is private')}</div></div>`;
       return;
@@ -25172,6 +25176,146 @@ body.light-mode .atl-t-b.pri{background:linear-gradient(135deg,#f97316,#d97706);
   setInterval(check, 1000);
   sync().then(arm);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) sync().then(function () { arm(); check(); }); });
+})();
+</script>
+
+<!-- ═══════════ ATLASYA — صندوق مفاجآت رأس السنة (الكارت + الفتح) — المكافأة بتتحدد وبتتضاف على السيرفر بس (newyear-gift.sql) ═══════════ -->
+<style id="ngCss">
+.ng-card,#ngOv{--gold:#f3c554;direction:ltr;text-align:center;color:#fff6e6;font-family:'Montserrat','Segoe UI',system-ui,sans-serif}
+.ng-card{position:relative;overflow:hidden;margin-top:18px;padding:24px 18px 26px;border-radius:26px;border:1px solid rgba(243,197,84,.45);background:radial-gradient(70% 65% at 50% 52%,rgba(243,197,84,.28),transparent 70%),linear-gradient(160deg,#7c0d1d,#3d050f 60%,#200208);box-shadow:0 20px 50px rgba(90,5,20,.4)}
+.ng-card h3,#ngOv h2{margin:0;font-weight:900;letter-spacing:.14em;color:var(--gold)}
+.ng-card h3{font-size:clamp(16px,4.6vw,24px)}
+.ng-card p,#ngOv p{margin:8px 0 0;font-size:clamp(13px,3.6vw,16px);line-height:1.6}
+.ng-btn{margin-top:18px;padding:14px 34px;border:0;border-radius:99px;cursor:pointer;font:800 14px/1 'Montserrat','Segoe UI',sans-serif;letter-spacing:.08em;color:#3a0610;background:linear-gradient(135deg,#fff0b8,#f0bd48 55%,#c98a1b);box-shadow:0 10px 28px rgba(240,189,72,.4)}
+.ng-btn:disabled{opacity:.6;cursor:wait}
+.ng-btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.ng-spark{position:absolute;width:4px;height:4px;border-radius:50%;background:#ffe9a8;box-shadow:0 0 8px 2px rgba(255,214,110,.8);opacity:0;pointer-events:none;animation:ngFloat var(--t) linear var(--d) infinite}
+@keyframes ngFloat{0%{opacity:0;transform:translateY(20px) scale(.4)}30%{opacity:1}100%{opacity:0;transform:translateY(-90px) scale(1)}}
+/* ── الصندوق 3D ── */
+.ng-scene{--s:120px;position:relative;width:100%;height:calc(var(--s)*2);perspective:800px;margin-top:6px}
+.ng-box{position:absolute;left:50%;top:58%;width:0;height:0;transform-style:preserve-3d;animation:ngIdle 7s ease-in-out infinite}
+@keyframes ngIdle{0%,100%{transform:rotateX(-20deg) rotateY(-38deg) translateY(0)}50%{transform:rotateX(-20deg) rotateY(-12deg) translateY(-8px)}}
+.ng-f{position:absolute;left:calc(var(--s)/-2);top:calc(var(--s)/-2);width:var(--s);height:var(--s);background:linear-gradient(90deg,transparent 41%,#8d0f20 41%,#e0293f 50%,#8d0f20 59%,transparent 59%),linear-gradient(145deg,#ffe9a0,#e2a52c 55%,#9c6410);box-shadow:inset 0 0 18px rgba(120,70,0,.45);backface-visibility:hidden}
+.ng-f.a{transform:translateZ(calc(var(--s)/2))}.ng-f.b{transform:rotateY(90deg) translateZ(calc(var(--s)/2));filter:brightness(.78)}
+.ng-f.c{transform:rotateY(180deg) translateZ(calc(var(--s)/2))}.ng-f.d{transform:rotateY(-90deg) translateZ(calc(var(--s)/2));filter:brightness(.82)}
+.ng-f.e{transform:rotateX(-90deg) translateZ(calc(var(--s)/2));background:radial-gradient(circle,#fff6c8,#7a3c05)}
+.ng-f.g{transform:rotateX(90deg) translateZ(calc(var(--s)/2))}
+.ng-lid{position:absolute;transform-style:preserve-3d;transform:translateY(calc(var(--s)/-2));transition:transform 1s cubic-bezier(.3,1.4,.5,1)}
+.ng-lid i{position:absolute;left:calc(var(--s)*-.55);width:calc(var(--s)*1.1);height:calc(var(--s)*.24);top:calc(var(--s)*-.12);background:linear-gradient(90deg,transparent 42%,#a5122a 42%,#f0384f 50%,#a5122a 58%,transparent 58%),linear-gradient(180deg,#fff2b8,#d89a22);backface-visibility:hidden}
+.ng-lid i.a{transform:translateZ(calc(var(--s)*.55))}.ng-lid i.b{transform:rotateY(90deg) translateZ(calc(var(--s)*.55));filter:brightness(.8)}
+.ng-lid i.c{transform:rotateY(180deg) translateZ(calc(var(--s)*.55))}.ng-lid i.d{transform:rotateY(-90deg) translateZ(calc(var(--s)*.55));filter:brightness(.85)}
+.ng-lid i.t{height:calc(var(--s)*1.1);top:calc(var(--s)*-.55);transform:rotateX(90deg) translateZ(calc(var(--s)*.12));background:linear-gradient(90deg,transparent 42%,#c81832 42%,#ff4d63 50%,#c81832 58%,transparent 58%),linear-gradient(0deg,transparent 42%,rgba(200,24,50,.95) 42% 58%,transparent 58%),linear-gradient(135deg,#fff3c0,#e5a92f)}
+.ng-bow{position:absolute;width:0;height:0;transform:translateY(calc(var(--s)*-.13));transform-style:preserve-3d}
+.ng-bow b{position:absolute;bottom:0;width:calc(var(--s)*.3);height:calc(var(--s)*.22);border:calc(var(--s)*.065) solid #ffd96b;border-radius:50%;box-sizing:border-box;box-shadow:0 0 14px rgba(255,217,107,.9)}
+.ng-bow b:first-child{right:-2px;transform:rotate(22deg)}.ng-bow b:last-child{left:-2px;transform:rotate(-22deg)}
+.ng-shadow{position:absolute;left:50%;bottom:2%;width:calc(var(--s)*1.7);height:calc(var(--s)*.3);margin-left:calc(var(--s)*-.85);border-radius:50%;background:radial-gradient(closest-side,rgba(255,200,80,.55),transparent)}
+.ng-beam{position:absolute;left:50%;bottom:44%;width:calc(var(--s)*2.2);height:calc(var(--s)*2.4);margin-left:calc(var(--s)*-1.1);background:linear-gradient(0deg,rgba(255,236,160,.95),rgba(255,200,80,0));clip-path:polygon(32% 100%,68% 100%,100% 0,0 0);opacity:0;transform-origin:bottom;transform:scaleY(.2);transition:.8s ease .25s;filter:blur(6px);pointer-events:none}
+.ng-scene.shake .ng-box{animation:ngShake .42s linear infinite}
+@keyframes ngShake{0%,100%{transform:rotateX(-20deg) rotateY(-25deg) rotateZ(0)}25%{transform:rotateX(-20deg) rotateY(-25deg) rotateZ(-6deg)}75%{transform:rotateX(-20deg) rotateY(-25deg) rotateZ(6deg)}}
+.ng-scene.open .ng-lid{transform:translate3d(calc(var(--s)*.55),calc(var(--s)*-1.45),0) rotateZ(38deg) rotateX(-25deg)}
+.ng-scene.open .ng-beam{opacity:.9;transform:none}
+/* ── نافذة الفتح ── */
+#ngOv{position:fixed;inset:0;z-index:2147481000;display:flex;flex-direction:column;align-items:center;padding:20px 18px;box-sizing:border-box;overflow-y:auto;background:radial-gradient(circle at 50% 45%,#8e1023 0%,#43060f 48%,#140106 100%);animation:ngIn .5s ease}
+@keyframes ngIn{from{opacity:0}}
+#ngOv>.ng-in{margin:auto 0;width:100%;max-width:440px}
+#ngOv .ng-scene{--s:min(150px,36vw,22vh);height:calc(var(--s)*2.5)}
+#ngOv h2{font-size:clamp(23px,7.4vw,36px);letter-spacing:.08em}
+#ngOv .ng-x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(243,197,84,.5);background:rgba(0,0,0,.3);color:#ffe7ad;font-size:18px;cursor:pointer;z-index:2}
+.ng-rw{margin:16px auto 0;padding:18px 16px;border-radius:20px;border:1px solid var(--gold);background:linear-gradient(160deg,rgba(255,220,130,.22),rgba(40,0,8,.55));box-shadow:0 0 34px rgba(243,197,84,.4);animation:ngPop .8s cubic-bezier(.2,1.5,.4,1) both}
+.ng-rw .em{font-size:44px;line-height:1.1}
+.ng-rw strong{display:block;margin-top:6px;font-size:clamp(20px,6vw,28px);color:var(--gold)}
+.ng-rw small{display:block;margin-top:6px;opacity:.85;font-size:13px}
+.ng-code{display:inline-block;margin-top:10px;padding:9px 16px;border-radius:12px;border:1px dashed var(--gold);background:rgba(0,0,0,.3);font:800 17px/1 'Space Mono',monospace;letter-spacing:2px;cursor:pointer;color:#fff}
+@keyframes ngPop{from{opacity:0;transform:scale(.4) translateY(60px)}}
+.ng-pf{display:inline-flex;align-items:center;gap:6px;margin-inline-start:8px;padding:4px 12px;border-radius:99px;font:800 11px/1.4 'Montserrat',sans-serif;color:#3a0610;background:linear-gradient(135deg,#fff0b8,#f0bd48 55%,#c98a1b);box-shadow:0 0 14px rgba(240,189,72,.6);vertical-align:middle;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.ng-box,.ng-spark,#ngOv,.ng-rw{animation:none!important}.ng-box{transform:rotateX(-20deg) rotateY(-28deg)}}
+</style>
+<script>
+(function () {
+  'use strict';
+  var state = null, busy = false;
+  var E = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+  var call = function (n) { return window.nyGiftRpc ? window.nyGiftRpc(n) : Promise.reject(new Error('not ready')); };
+  function sparks(n) { var h = ''; for (var i = 0; i < n; i++) h += '<i class="ng-spark" style="left:' + (Math.random() * 100) + '%;top:' + (15 + Math.random() * 80) + '%;--t:' + (2.5 + Math.random() * 3).toFixed(1) + 's;--d:' + (Math.random() * 3).toFixed(1) + 's"></i>'; return h; }
+  var BOX = '<div class="ng-scene" aria-hidden="true"><div class="ng-shadow"></div><div class="ng-beam"></div><div class="ng-box">' +
+    ['a', 'b', 'c', 'd', 'e', 'g'].map(function (f) { return '<div class="ng-f ' + f + '"></div>'; }).join('') +
+    '<div class="ng-lid"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><i class="t"></i><div class="ng-bow"><b></b><b></b></div></div></div></div>';
+
+  function refresh() {
+    return call('ny_gift_state').then(function (s) { state = s; paintCard(); return s; })
+      .catch(function () { state = null; paintCard(); });    /* من غير دخول / الملف لسه متشغّلش → الكارت ما يظهرش */
+  }
+  function paintCard() {
+    var area = document.getElementById('contentArea'), old = document.getElementById('ngCard');
+    var hero = area && area.querySelector('.fc-hero'), claim = state && state.claim;
+    if (!hero || !state || !(state.available || claim)) { if (old) old.remove(); return; }
+    var mode = !claim ? 'new' : claim.status;
+    if (old && old.getAttribute('data-mode') === mode) return;
+    if (old) old.remove();
+    var c = document.createElement('section'); c.id = 'ngCard'; c.className = 'ng-card'; c.setAttribute('data-mode', mode);
+    c.innerHTML = sparks(14) + '<h3>🎁 YOUR NEW YEAR GIFT</h3>' + BOX +
+      '<p>' + (mode === 'new' ? 'A Surprise Is Waiting For You!' : mode === 'opened' ? 'Your surprise is waiting to be claimed!' : 'Claimed ✓ ' + E(claim.reward.label_en)) + '</p>' +
+      '<button type="button" class="ng-btn">' + (mode === 'new' ? 'OPEN MY GIFT' : mode === 'opened' ? 'CLAIM MY REWARD' : 'VIEW MY REWARD') + '</button>';
+    c.querySelector('.ng-btn').onclick = openOverlay;
+    hero.insertAdjacentElement('afterend', c);
+  }
+
+  function openOverlay() {
+    if (document.getElementById('ngOv') || !state) return;
+    var o = document.createElement('div'); o.id = 'ngOv'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'New Year gift');
+    o.innerHTML = sparks(26) + '<button type="button" class="ng-x" aria-label="Close">✕</button><div class="ng-in">' + BOX + '<div class="ng-body" aria-live="polite"></div></div>';
+    document.body.appendChild(o);
+    var scene = o.querySelector('.ng-scene'), body = o.querySelector('.ng-body');
+    o.querySelector('.ng-x').onclick = function () { o.remove(); };
+    function fail(msg, retry) {
+      scene.classList.remove('shake');
+      body.innerHTML = '<p>' + msg + '</p>' + (retry ? '<button type="button" class="ng-btn">TRY AGAIN</button>' : '');
+      if (retry) body.querySelector('.ng-btn').onclick = retry;
+    }
+    function reveal(cl) {
+      scene.classList.remove('shake'); scene.classList.add('open');
+      var r = cl.reward, done = cl.status === 'claimed';
+      var icon = { coins: '🪙', badge: '🏅', coupon: '🏷️', surprise: '🎁' }[r.kind] || '🎁';
+      var extra = r.kind === 'coupon' ? 'ATLASYA Pro' + (r.months ? ' · ' + r.months + ' month(s)' : '') + ' · valid ' + r.valid_days + ' days after claiming' : '';
+      body.innerHTML = '<h2>CONGRATULATIONS!</h2><p>Your 2027 Surprise Is Here!</p><div class="ng-rw"><div class="em">' + icon + '</div><strong>' + E(r.label_en) + '</strong><small dir="rtl">' + E(r.label_ar) + '</small>' +
+        (extra ? '<small>' + E(extra) + '</small>' : '') + (cl.code ? '<button type="button" class="ng-code" title="Copy">' + E(cl.code) + '</button>' : '') +
+        (done ? '<small>✓ Saved to your account</small>' : '') + '</div>' +
+        '<button type="button" class="ng-btn">' + (done ? 'DONE' : 'CLAIM MY REWARD') + '</button>';
+      var code = body.querySelector('.ng-code');
+      if (code) code.onclick = function () { if (navigator.clipboard) navigator.clipboard.writeText(cl.code).then(function () { code.textContent = 'Copied ✓'; }); };
+      var btn = body.querySelector('.ng-btn');
+      btn.onclick = function () {
+        if (done) { o.remove(); return; }
+        if (busy) return; busy = true; btn.disabled = true; btn.textContent = 'CLAIMING…';
+        /* مفيش "تم" غير لما السيرفر يأكد الإضافة */
+        call('ny_gift_claim').then(function (s) {
+          busy = false; if (!s || !s.claim || s.claim.status !== 'claimed') throw new Error('not credited');
+          state = s; paintCard(); reveal(s.claim);
+          if (r.kind === 'coins' && window._userData) window._userData.coins = (window._userData.coins || 0) + r.coins;
+        }).catch(function () { busy = false; btn.disabled = false; btn.textContent = 'CLAIM MY REWARD';
+          if (!body.querySelector('.ng-err')) btn.insertAdjacentHTML('afterend', '<p class="ng-err">We couldn\'t add your reward yet. It is saved for you, please try again.</p>'); });
+      };
+    }
+    function open() {
+      if (busy) return; busy = true; body.innerHTML = '<p>Opening your gift…</p>'; scene.classList.add('shake');
+      var wait = new Promise(function (ok) { setTimeout(ok, 1800); });
+      Promise.all([call('ny_gift_open'), wait]).then(function (res) { busy = false; state = res[0]; paintCard(); reveal(state.claim); })
+        .catch(function (e) { busy = false; var closed = /campaign_closed|no_rewards/.test(e.code + ' ' + e.message);
+          fail(closed ? 'This gift is not available right now.' : 'Something went wrong. Please check your connection.', closed ? null : open); });
+    }
+    if (state.claim) reveal(state.claim); else open();
+  }
+
+  window.nyGiftMount = function () { paintCard(); refresh(); };
+  window.nyGiftBadge = function () {
+    refresh().then(function () {
+      var cl = state && state.claim, h = document.querySelector('#pfRoot h2');
+      if (h && !h.querySelector('.ng-pf') && cl && cl.status === 'claimed' && cl.reward.kind === 'badge') h.insertAdjacentHTML('beforeend', '<span class="ng-pf">🏅 ' + E(cl.reward.label_en) + '</span>');
+    });
+  };
+  window.nyGiftReset = function () { state = null; var o = document.getElementById('ngOv'), c = document.getElementById('ngCard'); if (o) o.remove(); if (c) c.remove(); };
+  /* لو الحملة اتفتحت والطالب فاتح الصفحة (منتصف الليل) */
+  setInterval(function () { if (!document.hidden && !busy && document.querySelector('#contentArea .fc-hero')) refresh(); }, 60000);
 })();
 </script>
 
