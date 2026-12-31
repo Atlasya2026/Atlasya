@@ -15799,7 +15799,7 @@ window.openConsultationModal = function () { csTab('book'); };
 
         /* ═══════════ إصدار التطبيق + نافذة التحديث الإجباري (مرة واحدة) + معلومات التطبيق + تقييمات ═══════════
            لما تنزّل نسخة جديدة: غيّر ATL_APP_VERSION هنا + "version" في version.json بنفس القيمة → زر التحديث في الإعدادات بيتفتح للطلبة. */
-        window.ATL_APP_VERSION = '2026.12.31.8';
+        window.ATL_APP_VERSION = '2026.12.31.10';
         try { localStorage.setItem('atl_app_ver_running', window.ATL_APP_VERSION); } catch (e) {}
 
         window.atlCheckVersion = async function () {
@@ -25672,6 +25672,11 @@ body.ny-on.ny-snow #nySnow{display:block}
 #authBox.ny .ny-big #signUpForm .form-row2{gap:10px}}
 @media(prefers-reduced-motion:reduce){.ny *{animation:none!important}.ny-fx{display:none}}
 #authBox.ny #passRules,#authBox.ny #passRules *{font-size:10px!important;white-space:nowrap;gap:4px}
+@media(max-width:899px){
+#authBox.ny .auth-split,#authBox.ny .auth-split>*,#authBox.ny .auth-wrap{height:auto!important;min-height:0!important}
+#authBox.ny .auth-split{min-height:0!important;padding:0!important;margin:0!important}
+#authBox.ny .auth-split>.auth-split-right{flex:none!important;overflow:visible!important;padding:0 12px calc(92px + env(safe-area-inset-bottom))!important}
+#authBox.ny .auth-wrap{margin-bottom:0!important;padding-bottom:16px!important}}
 </style>
 <script>
 (function(){
