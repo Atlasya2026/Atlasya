@@ -22,7 +22,7 @@
 importScripts('push-sw.js'); // الإشعارات الخارجية (Web Push)
 
 const ATL_SHELL_CACHE = 'atlasya-shell';   // ثابت — متغيّرش الاسم ده عشان النسخة المثبّتة متتمسحش بالغلط
-const ATL_SHELL = ['./style.css?v=238201c7', './script.js?v=5e425d0a', './auth.js?v=772d585b', './', './index.html', './admin.html', './manifest.webmanifest', './manifest-admin.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/badge-96.png'];
+const ATL_SHELL = ['./style.css?v=238201c7', './script.js?v=2026116', './auth.js?v=772d585b', './', './index.html', './admin.html', './manifest.webmanifest', './manifest-admin.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/badge-96.png'];
 const atlIsAdminPath = p => /admin|explore/i.test(p);   // الأدمن وصفحة الزائر (explore) = شبكة أولًا دايمًا (مش مثبّتة)، فالزوّار ياخدوا آخر نسخة
 
 self.addEventListener('install', e => {
