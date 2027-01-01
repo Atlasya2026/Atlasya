@@ -4104,6 +4104,7 @@ const updateDoc = async (ref, ...rest) => _sbUpdateDoc(ref, ...(await Promise.al
     window._setPlatformSchedule = (o) => setDoc(doc(db, 'settings', 'platformStatus'), {
         returnAtMs: o.returnAtMs ? Number(o.returnAtMs) : null,
         statusMessage: String(o.message || ''),
+      mainMessage: String(o.mainMessage || ''), noteTitle: String(o.noteTitle || ''), reason: String(o.reason || ''), noteShow: o.noteShow !== false,
         upNext: Array.isArray(o.upNext) ? o.upNext : [],
         autoOpen: o.autoOpen !== false,
         scheduleUpdatedAt: serverTimestamp()
@@ -13911,6 +13912,7 @@ async function csAdmShowLink(id, btn) {
                     testerEmail: String(data.testerEmail || '').trim().toLowerCase(),
                     returnAtMs: Number(data.returnAtMs) || 0,
                     message: String(data.statusMessage || ''),
+        mainMessage: String(data.mainMessage || ''), noteTitle: String(data.noteTitle || ''), reason: String(data.reason || ''), noteShow: data.noteShow !== false,
                     upNext: Array.isArray(data.upNext) ? data.upNext.map(String) : [],
                     autoOpen: data.autoOpen !== false,
                     updatedBy: data.updatedBy || '',
@@ -13975,7 +13977,9 @@ async function csAdmShowLink(id, btn) {
         // جدول الصيانة
         const rIn = document.getElementById('platformReturnAt');
         if (rIn && !window._platformSchedDirty && document.activeElement !== rIn
-            && !['platformMsg', 'platformUpNext'].includes((document.activeElement || {}).id)) {
+            && !['platformMsg', 'platformUpNext', 'platformMain', 'platformReason', 'platformNoteTitle'].includes((document.activeElement || {}).id)) {
+      [['platformMain', st.mainMessage], ['platformReason', st.reason], ['platformNoteTitle', st.noteTitle]].forEach(([id, v]) => { const e = document.getElementById(id); if (e) e.value = v || ''; });
+      const ns = document.getElementById('platformNoteShow'); if (ns) ns.checked = st.noteShow !== false;
             rIn.value = st.returnAtMs ? _pfToLocalInput(st.returnAtMs) : '';
             const m = document.getElementById('platformMsg'); if (m) m.value = st.message || '';
             const u = document.getElementById('platformUpNext'); if (u) u.value = (st.upNext || []).join('\n');
@@ -14044,7 +14048,29 @@ async function csAdmShowLink(id, btn) {
         el.value = _pfToLocalInput(Date.now() + mins * 60000);
         window._platformSchedDirty = true;
     };
-    async function savePlatformSchedule(clear) {
+    function readMaintenanceExtras() {
+    const v = id => ((document.getElementById(id) || {}).value || '').trim();
+    return { mainMessage: v('platformMain'), reason: v('platformReason'), noteTitle: v('platformNoteTitle'),
+      noteShow: (document.getElementById('platformNoteShow') || {}).checked !== false };
+  }
+  // معاينة: بتعرض maintenance.html بالقيم المكتوبة حاليًا من غير حفظ ولا إيقاف المنصة
+  window.previewMaintenance = async function () {
+    const v = id => ((document.getElementById(id) || {}).value || '').trim();
+    let html;
+    try { const r = await fetch('maintenance.html', { cache: 'no-store' }); if (!r.ok) throw 0; html = await r.text(); }
+    catch (e) { showToast('تعذّر تحميل maintenance.html — المعاينة بتشتغل من على السيرفر', true); return; }
+    html = html.replace(/<script>[\s\S]*?<\/script>/g, s => s.includes('SB_URL') ? '' : s);
+    const x = readMaintenanceExtras();
+    const info = { atlasya: 'maintenance', action: 'status-info', ...x, message: x.noteShow ? v('platformMsg') : '',
+      returnAtMs: v('platformReturnAt') ? new Date(v('platformReturnAt')).getTime() : 0, upNext: v('platformUpNext').split('\n').filter(Boolean).slice(0, 6) };
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#000c;display:flex;flex-direction:column;padding:10px;gap:8px';
+    const close = document.createElement('button'); close.type = 'button'; close.className = 'btn-save'; close.textContent = 'إغلاق المعاينة ✕'; close.onclick = () => box.remove();
+    const frame = document.createElement('iframe'); frame.style.cssText = 'flex:1;border:0;border-radius:12px;background:#fff';
+    frame.onload = () => frame.contentWindow.postMessage(info, '*'); frame.srcdoc = html;
+    box.append(close, frame); document.body.appendChild(box);
+  };
+
+  async function savePlatformSchedule(clear) {
         const isAR = typeof lang === 'undefined' || lang === 'AR';
         if (!window._adminIsSuper) return;
         const rIn = document.getElementById('platformReturnAt');
@@ -14059,9 +14085,10 @@ async function csAdmShowLink(id, btn) {
         const btns = [document.getElementById('platformSchedSave'), document.getElementById('platformSchedClear')];
         btns.forEach(b => { if (b) b.disabled = true; });
         try {
-            await window._setPlatformSchedule({ returnAtMs, message: msg, upNext: up, autoOpen: auto });
+            const f = clear ? {} : readMaintenanceExtras();
+      await window._setPlatformSchedule({ returnAtMs, message: msg, upNext: up, autoOpen: auto, ...f });
             window._platformSchedDirty = false;
-            if (clear) { ['platformReturnAt', 'platformMsg', 'platformUpNext'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; }); }
+            if (clear) { ['platformReturnAt', 'platformMsg', 'platformUpNext', 'platformMain', 'platformReason', 'platformNoteTitle'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; }); }
             showToast(clear ? (isAR ? 'تم مسح جدول الصيانة' : 'Schedule cleared') : (isAR ? 'تم حفظ بيانات الصيانة ✓ (بتظهر للطلاب لما المنصة تكون متوقفة)' : 'Maintenance info saved ✓ (students see it while the platform is stopped)'));
         } catch (e) {
             console.error('schedule save failed:', e);
@@ -14197,8 +14224,12 @@ async function csAdmShowLink(id, btn) {
                         <input type="checkbox" id="platformAutoOpen" checked onchange="platformSchedMark()">
                         ${isAR ? 'افتح المنصة تلقائيًا لما الوقت يخلص' : 'Reopen the platform automatically when the time ends'}
                     </label>
-                    <div class="form-group" style="margin-bottom:10px;">
-                        <label>${isAR ? 'رسالة للطلاب (اختياري — حتى 300 حرف)' : 'Message to students (optional — up to 300 chars)'}</label>
+                    <div class="form-group" style="margin-bottom:10px;"><label>${isAR ? 'رسالة الصيانة الأساسية (سيبها فاضية للرسالة الافتراضية)' : 'Main maintenance message (empty = default)'}</label><textarea id="platformMain" maxlength="500" oninput="platformSchedMark()"></textarea></div>
+          <div class="form-group" style="margin-bottom:10px;"><label>${isAR ? 'سبب الصيانة (اختياري)' : 'Reason (optional)'}</label><input type="text" id="platformReason" maxlength="120" oninput="platformSchedMark()"></div>
+          <div class="form-group" style="margin-bottom:10px;"><label>${isAR ? 'عنوان الرسالة الإضافية' : 'Extra message title'}</label><input type="text" id="platformNoteTitle" maxlength="60" oninput="platformSchedMark()"></div>
+          <label style="display:flex;gap:8px;align-items:center;margin-bottom:8px;"><input type="checkbox" id="platformNoteShow" checked onchange="platformSchedMark()"> ${isAR ? 'إظهار الرسالة الإضافية (تحت)' : 'Show the extra message (below)'}</label>
+          <div class="form-group" style="margin-bottom:10px;">
+                        <label>${isAR ? 'الرسالة الإضافية للطلاب (امسحها لحذفها — حتى 300 حرف)' : 'Message to students (optional — up to 300 chars)'}</label>
                         <textarea id="platformMsg" maxlength="300" oninput="platformSchedMark()" placeholder="${isAR ? 'مثال: بنضيف كورس الاستشعار عن بُعد الجديد وبنحسّن سرعة الخرائط.' : 'e.g. We are adding the new Remote Sensing course.'}"></textarea>
                     </div>
                     <div class="form-group" style="margin-bottom:12px;">
@@ -14206,7 +14237,8 @@ async function csAdmShowLink(id, btn) {
                         <textarea id="platformUpNext" oninput="platformSchedMark()" style="height:110px;" placeholder="${isAR ? 'كورس جديد: أساسيات الاستشعار عن بُعد\nمعمل خرائط تفاعلي\nتحدّي يومي جديد' : 'New course: Remote Sensing basics\nInteractive map lab'}"></textarea>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                        <button class="btn-save" id="platformSchedSave" type="button" onclick="savePlatformSchedule(false)"><i class="fa-solid fa-floppy-disk"></i> <span>${isAR ? 'حفظ بيانات الصيانة' : 'Save maintenance info'}</span></button>
+                        <button class="btn-save" type="button" onclick="previewMaintenance()"><i class="fa-solid fa-eye"></i> <span>${isAR ? 'معاينة الصفحة' : 'Preview page'}</span></button>
+            <button class="btn-save" id="platformSchedSave" type="button" onclick="savePlatformSchedule(false)"><i class="fa-solid fa-floppy-disk"></i> <span>${isAR ? 'حفظ بيانات الصيانة' : 'Save maintenance info'}</span></button>
                         <button class="btn-save" id="platformSchedClear" type="button" onclick="savePlatformSchedule(true)" style="background:transparent;border:1px solid var(--border);color:var(--muted);"><i class="fa-solid fa-xmark"></i> <span>${isAR ? 'مسح' : 'Clear'}</span></button>
                     </div>
                     <div id="platformSchedNote" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
